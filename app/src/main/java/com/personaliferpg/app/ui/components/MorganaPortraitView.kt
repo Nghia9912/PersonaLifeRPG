@@ -1,6 +1,9 @@
 package com.personaliferpg.app.ui.components
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -16,8 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -31,10 +34,7 @@ import kotlin.random.Random
  * Layer 1 (base): Ảnh 512×512 — toàn thân, biểu cảm mặc định
  * Layer 2 (mắt): Ảnh 256×256 overlay top-center — blink ngẫu nhiên
  * Layer 3 (miệng): Ảnh 256×128 overlay bottom-center — lip-sync khi đang nói
- *
- * @param mood Biểu cảm hiện tại (NEUTRAL, SURPRISED, GRINNING, v.v.)
- * @param isSpeaking true khi hộp thoại đang chạy typewriter → kích hoạt lip-sync
- * @param size Kích thước hiển thị portrait (mặc định 96dp cho dialogue box)
+ * + Micro comic bounce mỗi khi đổi biểu cảm.
  */
 @Composable
 fun MorganaPortraitView(
@@ -45,62 +45,70 @@ fun MorganaPortraitView(
 ) {
     val sprites = mood.sprites
 
-    // --- Lip-sync: cycle m1 → m2 → m3 → m2 → m1 → base khi đang nói ---
+    // Micro comic bounce khi đổi biểu cảm
+    val bounceOffsetY = remember { Animatable(0f) }
+    LaunchedEffect(mood) {
+        bounceOffsetY.snapTo(-10f)
+        bounceOffsetY.animateTo(
+            targetValue = 0f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
+        )
+    }
+
+    // Lip-sync: cycle m1 → m2 → m3 → m2 → m1 khi đang nói
     val mouthFrames = listOf(sprites.m1, sprites.m2, sprites.m3, sprites.m2, sprites.m1)
-    var mouthIndex by remember { mutableIntStateOf(-1) } // -1 = miệng đóng (dùng base)
+    var mouthIndex by remember { mutableIntStateOf(-1) }
 
     LaunchedEffect(isSpeaking, mood) {
         if (isSpeaking) {
             mouthIndex = 0
             while (true) {
-                delay(90L) // ~11 fps lip-sync, tự nhiên hơn so với quá nhanh
+                delay(85L)
                 mouthIndex = (mouthIndex + 1) % mouthFrames.size
             }
         } else {
-            mouthIndex = -1 // Miệng đóng khi ngưng nói
+            mouthIndex = -1
         }
     }
 
-    // --- Eye blink: ngẫu nhiên nháy mắt mỗi 2–5 giây ---
+    // Eye blink ngẫu nhiên mỗi 2.2–4.8 giây
     var showBlink by remember { mutableStateOf(false) }
 
     LaunchedEffect(mood) {
+        showBlink = false
         if (sprites.e1 != null) {
             while (true) {
-                delay(Random.nextLong(2000, 5000)) // Chờ 2–5s
+                delay(Random.nextLong(2200, 4800))
                 showBlink = true
-                delay(120) // Mắt nhắm 120ms
+                delay(120L)
                 showBlink = false
             }
         }
     }
 
-    // --- Scale factor: overlay kích thước tương đối so với base 512px ---
-    // Miệng: 256×128 trên base 512×512 → 50% width, 25% height, vị trí bottom-center
-    // Mắt:   256×256 trên base 512×512 → 50% width, 50% height, vị trí top-center
-
     val mouthWidth = size * 0.5f
     val mouthHeight = size * 0.25f
     val eyeSize = size * 0.5f
 
-    // Offset cho miệng: đặt ở nửa dưới, giữa
-    // Trong ảnh 512px: miệng (256×128) nằm ở x=128, y=384 (bottom quarter)
-    val mouthOffsetX = size * 0.25f  // (512-256)/2 / 512 = 0.25
-    val mouthOffsetY = size * 0.75f  // 384/512 = 0.75
-
-    // Offset cho mắt: đặt ở nửa trên, giữa
-    // Trong ảnh 512px: mắt (256×256) nằm ở x=128, y=0 (top half)
-    val eyeOffsetX = size * 0.25f    // (512-256)/2 / 512 = 0.25
+    val mouthOffsetX = size * 0.25f
+    val mouthOffsetY = size * 0.75f
+    val eyeOffsetX = size * 0.25f
     val eyeOffsetY = 0.dp
 
     Box(
-        modifier = modifier.size(size),
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                translationY = bounceOffsetY.value
+            },
         contentAlignment = Alignment.TopStart
     ) {
-        // Layer 1: Base — Crossfade khi đổi mood
         Crossfade(
             targetState = sprites.base,
-            animationSpec = tween(durationMillis = 200),
+            animationSpec = tween(durationMillis = 180),
             label = "morgana_base"
         ) { baseRes ->
             Image(
@@ -111,7 +119,6 @@ fun MorganaPortraitView(
             )
         }
 
-        // Layer 2: Mắt overlay (blink)
         if (showBlink && sprites.e1 != null) {
             Image(
                 painter = painterResource(id = sprites.e1),
@@ -123,7 +130,6 @@ fun MorganaPortraitView(
             )
         }
 
-        // Layer 3: Miệng overlay (lip-sync)
         if (mouthIndex >= 0) {
             val mouthRes = mouthFrames[mouthIndex]
             Image(

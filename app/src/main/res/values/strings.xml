@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">PersonaLifeRPG</string>
+    <!-- Thay bằng OAuth 2.0 Web Client ID từ Google Cloud Console để bật Google Sign-In thật -->
+    <string name="google_web_client_id" translatable="false">YOUR_GOOGLE_WEB_CLIENT_ID</string>
 </resources>
