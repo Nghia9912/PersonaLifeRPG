@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Persona 5 Social Stats Star — Interactive Recreation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=Inter:wght@400;600;700;800&family=Oswald:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --p5-black: #0c0c0c;
+      --p5-panel: #151515;
+      --p5-border: #2a2a2a;
+      --p5-red: #e60012;
+      --p5-yellow: #f5ef27;
+      --p5-gold: #f3b114;
+      --p5-white: #f7f7f7;
+      --p5-muted: #9a9a9a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--p5-black);
+      color: var(--p5-white);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Top utility bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      background: #111;
+      border-bottom: 2px solid #222;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-tag {
+      background: var(--p5-red);
+      color: #fff;
+      font-family: 'Anton', 'Oswald', Impact, sans-serif;
+      letter-spacing: 1px;
+      font-size: 14px;
+      padding: 3px 10px;
+      transform: skewX(-12deg);
+      display: inline-block;
+    }
+
+    .brand-title {
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+      color: #eee;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1.5px solid #333;
+      background: #1c1c1c;
+      color: #f0f0f0;
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      transform: skewX(-8deg);
+    }
+
+    .btn > span {
+      display: inline-block;
+      transform: skewX(8deg);
+    }
+
+    .btn:hover {
+      background: #2b2b2b;
+      border-color: #666;
+      transform: skewX(-8deg) translateY(-1px);
+    }
+
+    .btn-accent {
+      background: var(--p5-yellow);
+      color: #0c0c0c;
+      border-color: var(--p5-yellow);
+    }
+
+    .btn-accent:hover {
+      background: #fff85a;
+      border-color: #fff85a;
+    }
+
+    .btn-red {
+      background: var(--p5-red);
+      color: #fff;
+      border-color: var(--p5-red);
+    }
+
+    .btn-red:hover {
+      background: #ff1e2d;
+      border-color: #ff1e2d;
+    }
+
+    .btn-active {
+      border-color: var(--p5-yellow);
+      color: var(--p5-yellow);
+    }
+
+    /* Main workspace layout */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 320px;
+      min-height: calc(100vh - 52px);
+    }
+
+    .workspace.pure-mode {
+      grid-template-columns: 1fr;
+    }
+
+    .workspace.pure-mode .sidebar {
+      display: none;
+    }
+
+    /* Stage */
+    .stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0d0d0d;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .stage-svg-wrap {
+      width: 100%;
+      max-width: 780px;
+      aspect-ratio: 920 / 820;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #p5-star-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      user-select: none;
+      filter: drop-shadow(0 10px 30px rgba(0, 0, 0, 0.7));
+    }
+
+    /* Sidebar controls */
+    .sidebar {
+      background: var(--p5-panel);
+      border-left: 2px solid #242424;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .panel-section {
+      background: #1b1b1b;
+      border: 1px solid #2c2c2c;
+      padding: 12px 14px;
+    }
+
+    .section-heading {
+      font-family: 'Oswald', 'Anton', sans-serif;
+      font-size: 13px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--p5-yellow);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .preset-grid .btn {
+      width: 100%;
+      text-align: center;
+      padding: 7px 8px;
+    }
+
+    /* Stat sliders */
+    .stat-control {
+      margin-bottom: 12px;
+    }
+
+    .stat-control:last-child {
+      margin-bottom: 0;
+    }
+
+    .stat-control-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    .stat-name-label {
+      font-weight: 800;
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .stat-rank-readout {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--p5-gold);
+    }
+
+    .stat-rank-readout.is-max {
+      color: var(--p5-yellow);
+    }
+
+    .stat-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #2f2f2f;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .stat-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      background: var(--p5-yellow);
+      border: 2px solid #0c0c0c;
+      transform: rotate(45deg);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    .stat-slider::-webkit-slider-thumb:hover {
+      transform: rotate(45deg) scale(1.15);
+    }
+
+    .stat-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      background: var(--p5-yellow);
+      border: 2px solid #0c0c0c;
+      border-radius: 0;
+      transform: rotate(45deg);
+      cursor: pointer;
+    }
+
+    /* Toggle rows */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid #262626;
+      font-size: 12.5px;
+      color: #ddd;
+    }
+
+    .toggle-row:last-child {
+      border-bottom: none;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 38px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider-pill {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #333;
+      transition: 0.2s;
+    }
+
+    .slider-pill:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: #fff;
+      transition: 0.2s;
+    }
+
+    input:checked + .slider-pill {
+      background-color: var(--p5-red);
+    }
+
+    input:checked + .slider-pill:before {
+      transform: translateX(18px);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px) skewX(-8deg);
+      background: var(--p5-yellow);
+      color: #0c0c0c;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 8px 18px;
+      border: 2px solid #0c0c0c;
+      box-shadow: 4px 4px 0 #e60012;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) skewX(-8deg);
+    }
+
+    .toast > span {
+      display: inline-block;
+      transform: skewX(8deg);
+    }
+
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        border-left: none;
+        border-top: 2px solid #242424;
+      }
+      .stage-svg-wrap {
+        max-width: 560px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-tag">P5 SOCIAL STATS</span>
+      <span class="brand-title">Vector Star Recreation</span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="btn" id="btn-pure-mode"><span>Chế độ toàn cảnh</span></button>
+      <button type="button" class="btn" id="btn-copy-svg"><span>Copy SVG</span></button>
+      <button type="button" class="btn btn-accent" id="btn-download-svg"><span>Tải file .SVG</span></button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <section class="stage" aria-label="Persona 5 Social Stats Star Preview">
+      <div class="stage-svg-wrap">
+        <svg id="p5-star-svg" viewBox="0 0 920 820" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Persona 5 Social Stats Star">
+          <defs>
+            <!-- Subtle Persona 5 diagonal stripe pattern for dark background accents -->
+            <pattern id="p5-stripes" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)">
+              <rect width="28" height="28" fill="#101010" />
+              <rect x="0" y="0" width="11" height="28" fill="#1c1c1c" />
+            </pattern>
+
+            <!-- Subtle diagonal grey stripes for bottom-right corner decoration -->
+            <pattern id="p5-corner-stripes" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(-22)">
+              <rect width="24" height="24" fill="#111111" />
+              <rect x="0" y="0" width="10" height="24" fill="#3a3a3a" />
+            </pattern>
+
+            <!-- Soft warm glow for center inner star -->
+            <radialGradient id="center-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fff46b" stop-opacity="0.45" />
+              <stop offset="65%" stop-color="#ffd519" stop-opacity="0.12" />
+              <stop offset="100%" stop-color="#f2a900" stop-opacity="0" />
+            </radialGradient>
+
+            <!-- Drop shadow for golden star -->
+            <filter id="star-shadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.55" />
+            </filter>
+
+            <!-- Reusable angular Persona 5 Guts clenched fist (outer contour + evenodd finger/thumb cutouts) -->
+            <g id="guts-fist-path">
+              <path fill-rule="evenodd" d="
+                M -44,104
+                L -54,60
+                L -72,30
+                L -78,-4
+                L -56,-34
+                L -36,-62
+                L -16,-74
+                L 24,-90
+                L 46,-46
+                L 50,-6
+                L 76,6
+                L 70,38
+                L 48,74
+                L 34,94
+                L -24,116
+                Z
+                M 0,-60 L 20,-67 L 30,-20 L 10,-15 Z
+                M -30,-48 L -12,-54 L -3,-10 L -21,-4 Z
+                M -56,-22 L -41,-29 L -30,4 L -45,10 Z
+                M -67,6 L -54,1 L -48,22 L -60,26 Z
+                M -22,22 L 24,4 L 58,12 L 49,34 L 22,27 L -16,40 Z
+                M 34,42 L 54,36 L 46,58 L 28,60 Z
+              " />
+            </g>
+
+            <!-- Clip inside giant grey star & mask outside giant grey star for authentic P5 color inversion -->
+            <clipPath id="clip-inside-giant-star">
+              <polygon id="giant-bg-star-clip" />
+            </clipPath>
+            <mask id="mask-outside-giant-star">
+              <rect x="0" y="0" width="920" height="820" fill="#ffffff" />
+              <polygon id="giant-bg-star-mask" fill="#000000" />
+            </mask>
+          </defs>
+
+          <!-- 1. Pitch-black base + subtle P5 background graphics -->
+          <rect x="0" y="0" width="920" height="820" fill="#0d0d0d" />
+
+          <!-- Subtle top-left decorative letter/pattern silhouette -->
+          <g opacity="0.22">
+            <polygon points="0,0 240,0 135,180 0,180" fill="url(#p5-stripes)" />
+            <polygon points="690,820 920,660 920,820" fill="url(#p5-corner-stripes)" />
+            <polygon points="845,420 920,385 920,645 810,695" fill="url(#p5-corner-stripes)" opacity="0.7" />
+          </g>
+
+          <!-- 2. Giant tilted matte charcoal-grey outer star backdrop -->
+          <polygon id="giant-bg-star" fill="#4c4c4c" />
+
+          <!-- 3. Five thematic Persona 5 background silhouette icons on the outer star arms -->
+          <g id="theme-icons">
+            <!-- Knowledge: Stylized tilted eyeglasses behind top arm -->
+            <g transform="translate(502, 86) rotate(22) scale(0.95)" fill="#151515" opacity="0.78">
+              <!-- Left lens frame -->
+              <path d="M-76,-14 C-72,-32 -44,-36 -18,-26 C-10,-22 -8,-6 -14,10 C-22,26 -48,28 -68,16 C-78,8 -80,-4 -76,-14 Z M-64,-8 C-66,2 -58,12 -44,14 C-30,16 -22,6 -22,-4 C-22,-14 -34,-20 -48,-18 C-58,-17 -63,-13 -64,-8 Z" fill-rule="evenodd" />
+              <!-- Right lens frame -->
+              <path d="M12,-14 C16,-28 42,-32 68,-22 C78,-18 82,-4 76,12 C68,26 42,30 22,18 C10,10 8,-2 12,-14 Z M24,-8 C22,2 30,12 44,14 C58,16 66,6 66,-4 C66,-14 54,-20 40,-18 C30,-17 25,-13 24,-8 Z" fill-rule="evenodd" />
+              <!-- Bridge -->
+              <path d="M-14,-14 Q0,-26 14,-14 L12,-5 Q0,-15 -12,-5 Z" />
+              <!-- Temple arms -->
+              <path d="M-74,-16 L-106,-46 L-98,-54 L-66,-22 Z" />
+              <path d="M74,-14 L110,-38 L116,-28 L80,-4 Z" />
+            </g>
+
+            <!-- Guts: Persona 5 angular clenched fist with negative-space inversion across the giant star edge -->
+            <g id="guts-fist-icon">
+              <!-- Portion outside the giant grey star (grey ink on pitch-black background) -->
+              <g mask="url(#mask-outside-giant-star)">
+                <use href="#guts-fist-path" transform="translate(804, 326) rotate(4) scale(1.04)" fill="#4c4c4c" />
+              </g>
+              <!-- Portion inside the giant grey star (pitch-black ink on grey star) -->
+              <g clip-path="url(#clip-inside-giant-star)">
+                <use href="#guts-fist-path" transform="translate(804, 326) rotate(4) scale(1.04)" fill="#111111" />
+              </g>
+            </g>
+
+            <!-- Proficiency: Stylized compass rose behind bottom-right arm -->
+            <g transform="translate(534, 728) rotate(-8) scale(0.92)" fill="#151515" opacity="0.82">
+              <circle cx="0" cy="0" r="82" fill="none" stroke="#151515" stroke-width="15" />
+              <circle cx="0" cy="0" r="54" fill="none" stroke="#151515" stroke-width="6" />
+              <!-- 4 major compass spikes -->
+              <polygon points="0,-96 14,-14 0,0 -14,-14" />
+              <polygon points="96,0 14,14 0,0 14,-14" />
+              <polygon points="0,96 -14,14 0,0 14,14" />
+              <polygon points="-96,0 -14,-14 0,0 -14,14" />
+              <!-- 4 minor diagonal spikes -->
+              <polygon points="62,-62 16,-4 0,0 4,-16" />
+              <polygon points="62,62 4,16 0,0 16,4" />
+              <polygon points="-62,62 -16,4 0,0 -4,16" />
+              <polygon points="-62,-62 -4,-16 0,0 -16,-4" />
+              <!-- Facet cutouts for compass look -->
+              <polygon points="0,-78 7,-12 0,0" fill="#4c4c4c" />
+              <polygon points="78,0 12,7 0,0" fill="#4c4c4c" />
+              <polygon points="0,78 -7,12 0,0" fill="#4c4c4c" />
+              <polygon points="-78,0 -12,-7 0,0" fill="#4c4c4c" />
+            </g>
+
+            <!-- Kindness: Stylized heart with sweeping wave behind bottom-left arm -->
+            <g transform="translate(122, 650) rotate(-14) scale(0.96)" fill="#151515" opacity="0.82">
+              <path d="M0,78 C-56,36 -86,-6 -76,-42 C-68,-72 -32,-80 -8,-54 L0,-44 L8,-54 C32,-80 68,-72 76,-42 C86,-6 56,36 0,78 Z" />
+              <!-- Sweeping wave band across the heart like P5 -->
+              <path d="M-74,-18 C-42,-36 -10,-6 18,4 C42,12 64,2 76,-12 L68,8 C48,24 22,26 -4,12 C-30,-2 -54,-12 -72,4 Z" fill="#4c4c4c" />
+            </g>
+
+            <!-- Charm: Stylized glossy lips behind left arm -->
+            <g transform="translate(115, 294) rotate(-8) scale(0.98)" fill="#151515" opacity="0.82">
+              <!-- Upper lip -->
+              <path d="M-86,4 C-60,-28 -26,-42 -4,-22 C4,-16 10,-16 18,-22 C40,-42 68,-26 88,4 C56,14 24,8 0,4 C-24,8 -56,14 -86,4 Z" />
+              <!-- Lower lip -->
+              <path d="M-80,12 C-48,22 -18,16 0,14 C18,16 48,22 80,12 C62,48 26,60 0,60 C-26,60 -62,48 -80,12 Z" />
+              <!-- Glossy highlight cutouts -->
+              <path d="M-46,-14 C-34,-24 -18,-24 -12,-14 C-22,-16 -36,-14 -46,-14 Z" fill="#4c4c4c" />
+              <path d="M-38,28 C-16,42 18,42 42,26 C24,48 -14,50 -38,28 Z" fill="#4c4c4c" />
+            </g>
+          </g>
+
+          <!-- 4. Concentric dark star grid (Rank 5 outer cutout down to Rank 1) -->
+          <g id="concentric-grid"></g>
+
+          <!-- 5. 3D Faceted Golden Stat Star (Dynamic) -->
+          <g id="stat-star-group" filter="url(#star-shadow)"></g>
+
+          <!-- 6. Inner brighter glowing core star (Dynamic layered highlight) -->
+          <g id="inner-core-star"></g>
+
+          <!-- 7. Radial rank dots (5 dots along every spoke) -->
+          <g id="spoke-dots"></g>
+
+          <!-- 8. Persona 5 Ransom-Note Cutout Stat Badges + Rank Titles -->
+          <g id="stat-badges"></g>
+
+          <!-- 9. Top-Right "Stats" Speech Bubble Header -->
+          <g id="stats-header" transform="translate(658, 38)">
+            <!-- Jagged white outer border speech bubble -->
+            <polygon points="0,16 248,0 242,36 254,38 242,84 224,84 218,104 102,102 22,148 56,102 18,100" fill="#ffffff" />
+            <!-- Inner pitch black speech bubble -->
+            <polygon points="10,23 238,9 232,42 243,44 233,76 216,76 211,95 96,93 42,126 68,93 26,91" fill="#101010" />
+            <!-- "Stats" condensed title -->
+            <text x="64" y="75" fill="#ffffff" font-family="'Anton', 'Oswald', Impact, sans-serif" font-size="50" letter-spacing="1.5" transform="skewX(-7) scale(0.84, 1.04)">Stats</text>
+            <!-- Mini stylized D-pad icon -->
+            <g transform="translate(198, 54) scale(0.95)" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="miter">
+              <!-- Up -->
+              <polygon points="-7,-22 7,-22 7,-9 0,-3 -7,-9" fill="#181818" />
+              <!-- Down -->
+              <polygon points="-7,22 7,22 7,9 0,3 -7,9" fill="#181818" />
+              <!-- Left -->
+              <polygon points="-22,-7 -22,7 -9,7 -3,0 -9,-7" fill="#181818" />
+              <!-- Right -->
+              <polygon points="22,-7 22,7 9,7 3,0 9,-7" fill="#181818" />
+            </g>
+          </g>
+        </svg>
+      </div>
+    </section>
+
+    <aside class="sidebar" aria-label="Bảng điều khiển chỉ số">
+      <div class="panel-section">
+        <div class="section-heading">
+          <span>Mẫu nhanh (Presets)</span>
+        </div>
+        <div class="preset-grid">
+          <button type="button" class="btn" id="preset-rank1"><span>Rank 1 (Mẫu 2)</span></button>
+          <button type="button" class="btn btn-accent" id="preset-max"><span>All MAX (Mẫu 1)</span></button>
+          <button type="button" class="btn" id="preset-mid"><span>Giữa game</span></button>
+          <button type="button" class="btn btn-red" id="preset-random"><span>Ngẫu nhiên</span></button>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-heading">
+          <span>Điều chỉnh 5 chỉ số</span>
+          <span id="mode-indicator" style="font-size:11px;color:#aaa;font-family:Inter,sans-serif;">Rank 1–5</span>
+        </div>
+        <div id="sliders-container"></div>
+      </div>
+
+      <div class="panel-section">
+        <div class="section-heading">
+          <span>Tùy chọn hiển thị</span>
+        </div>
+        <div class="toggle-row">
+          <span>Chế độ Hệ số Life RPG (1.00× – 5.00×)</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-multiplier" />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span>Hiện bảng "Stats" góc trên phải</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-header" checked />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span>Hiện icon chìm (Kính, Nắm đấm...)</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-icons" checked />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <span>Hiệu ứng rung nảy khi đổi chỉ số</span>
+          <label class="switch">
+            <input type="checkbox" id="toggle-anim" checked />
+            <span class="slider-pill"></span>
+          </label>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"><span id="toast-text">Đã sao chép SVG!</span></div>
+
+  <script>
+    (function () {
+      const CX = 460;
+      const CY = 420;
+      const BASE_ANGLE = -87; // Slight authentic Persona 5 clockwise tilt
+      const VALLEY_RATIO = 0.39;
+
+      // 5 concentric rank radii (Rank 1 -> Rank 5)
+      const RANK_RADII = [66, 110, 154, 198, 248];
+      const MAX_GRID_RADIUS = 249; // Exact outer boundary for Rank 5
+
+      const STATS_META = [
+        {
+          key: 'knowledge',
+          name: 'Knowledge',
+          titles: ['Oblivious', 'Learned', 'Scholarly', 'Encyclopedic', 'Erudite'],
+          badgePos: { x: 468, y: 120 },
+          badgeTilt: -6,
+          // Custom per-letter ransom note blocks for authentic P5 cutout vibe
+          letters: [
+            { ch: 'K', box: true, dy: -2, rot: -4, scale: 1.15 },
+            { ch: 'n', dy: 1, rot: 2, scale: 0.96 },
+            { ch: 'o', dy: -1, rot: -2, scale: 0.96 },
+            { ch: 'w', dy: 1, rot: 3, scale: 1.0 },
+            { ch: 'l', dy: -2, rot: -3, scale: 1.04 },
+            { ch: 'e', dy: 1, rot: 2, scale: 0.96 },
+            { ch: 'd', dy: -1, rot: -2, scale: 1.0 },
+            { ch: 'g', dy: 2, rot: 3, scale: 0.96 },
+            { ch: 'e', dy: -1, rot: -2, scale: 0.98 }
+          ],
+          plates: [
+            { x: -72, y: -32, w: 46, h: 52, rot: -5 },
+            { x: -28, y: -35, w: 44, h: 54, rot: 3 },
+            { x: 14, y: -31, w: 46, h: 51, rot: -2 }
+          ],
+          rankOffset: { x: 64, y: 0 },
+          // Facet colors: [leftFacet, rightFacet] matching P5 directional gold lighting
+          colors: ['#e59d06', '#f8be0f']
+        },
+        {
+          key: 'guts',
+          name: 'Guts',
+          titles: ['Milquetoast', 'Bold', 'Staunch', 'Dauntless', 'Lionhearted'],
+          badgePos: { x: 792, y: 356 },
+          badgeTilt: -5,
+          letters: [
+            { ch: 'G', box: true, dy: -2, rot: -5, scale: 1.16 },
+            { ch: 'u', dy: 2, rot: 3, scale: 0.98 },
+            { ch: 't', dy: -1, rot: -3, scale: 1.02 },
+            { ch: 's', dy: 1, rot: 4, scale: 1.0 }
+          ],
+          plates: [
+            { x: -46, y: -33, w: 48, h: 54, rot: -6 },
+            { x: -2, y: -29, w: 44, h: 50, rot: 4 }
+          ],
+          rankOffset: { x: 46, y: 4 },
+          colors: ['#ecab09', '#fac412']
+        },
+        {
+          key: 'proficiency',
+          name: 'Proficiency',
+          titles: ['Bumbling', 'Decent', 'Skilled', 'Masterful', 'Transcendent'],
+          badgePos: { x: 644, y: 696 },
+          badgeTilt: -5,
+          letters: [
+            { ch: 'P', box: true, dy: -2, rot: -4, scale: 1.16 },
+            { ch: 'r', dy: 1, rot: 2, scale: 0.96 },
+            { ch: 'o', dy: -1, rot: -2, scale: 0.95 },
+            { ch: 'f', dy: 1, rot: 3, scale: 1.02 },
+            { ch: 'i', dy: -2, rot: -3, scale: 0.98 },
+            { ch: 'c', dy: 1, rot: 2, scale: 0.95 },
+            { ch: 'i', dy: -1, rot: -2, scale: 0.98 },
+            { ch: 'e', dy: 1, rot: 3, scale: 0.95 },
+            { ch: 'n', dy: -1, rot: -2, scale: 0.96 },
+            { ch: 'c', dy: 2, rot: 2, scale: 0.95 },
+            { ch: 'y', dy: 0, rot: -3, scale: 1.0 }
+          ],
+          plates: [
+            { x: -78, y: -33, w: 50, h: 53, rot: -4 },
+            { x: -30, y: -30, w: 46, h: 51, rot: 3 },
+            { x: 14, y: -34, w: 48, h: 53, rot: -3 }
+          ],
+          rankOffset: { x: 66, y: 2 },
+          colors: ['#e8a408', '#f9c010']
+        },
+        {
+          key: 'kindness',
+          name: 'Kindness',
+          titles: ['Inoffensive', 'Considerate', 'Empathetic', 'Selfless', 'Angelic'],
+          badgePos: { x: 222, y: 684 },
+          badgeTilt: -7,
+          letters: [
+            { ch: 'K', box: true, dy: -2, rot: -5, scale: 1.15 },
+            { ch: 'i', dy: 1, rot: 2, scale: 0.98 },
+            { ch: 'n', dy: -1, rot: -2, scale: 0.96 },
+            { ch: 'd', dy: 1, rot: 3, scale: 1.0 },
+            { ch: 'n', dy: -2, rot: -2, scale: 0.96 },
+            { ch: 'e', dy: 1, rot: 3, scale: 0.96 },
+            { ch: 's', dy: -1, rot: -3, scale: 0.98 },
+            { ch: 's', dy: 1, rot: 2, scale: 0.98 }
+          ],
+          plates: [
+            { x: -66, y: -34, w: 48, h: 54, rot: -5 },
+            { x: -20, y: -30, w: 44, h: 50, rot: 3 },
+            { x: 20, y: -33, w: 42, h: 52, rot: -2 }
+          ],
+          rankOffset: { x: 66, y: 0 },
+          colors: ['#e39c07', '#f7bc0e']
+        },
+        {
+          key: 'charm',
+          name: 'Charm',
+          titles: ['Existent', 'Head-turning', 'Suave', 'Charismatic', 'Debonair'],
+          badgePos: { x: 112, y: 332 },
+          badgeTilt: -6,
+          letters: [
+            { ch: 'C', box: true, dy: -2, rot: -5, scale: 1.15 },
+            { ch: 'h', dy: 1, rot: 3, scale: 1.0 },
+            { ch: 'a', dy: -1, rot: -3, scale: 0.96 },
+            { ch: 'r', dy: 2, rot: 3, scale: 0.96 },
+            { ch: 'm', dy: -1, rot: -2, scale: 1.02 }
+          ],
+          plates: [
+            { x: -56, y: -32, w: 50, h: 54, rot: -5 },
+            { x: -8, y: -30, w: 54, h: 51, rot: 3 }
+          ],
+          rankOffset: { x: 52, y: -16 },
+          colors: ['#e5a008', '#f9c211']
+        }
+      ];
+
+      // State: starts at All MAX (matches Reference Screenshot 1)
+      let targetValues = [5, 5, 5, 5, 5];
+      let currentValues = [5, 5, 5, 5, 5];
+      let velocities = [0, 0, 0, 0, 0];
+      let multiplierMode = false;
+      let animEnabled = true;
+      let animFrameId = null;
+
+      const svgNS = 'http://www.w3.org/2000/svg';
+
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(svgNS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, v);
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      function degToRad(deg) {
+        return (deg * Math.PI) / 180;
+      }
+
+      function polar(cx, cy, r, deg) {
+        const rad = degToRad(deg);
+        return {
+          x: cx + r * Math.cos(rad),
+          y: cy + r * Math.sin(rad)
+        };
+      }
+
+      function starPointsStr(cx, cy, outerR, innerR, startDeg) {
+        const pts = [];
+        for (let i = 0; i < 5; i++) {
+          const pOut = polar(cx, cy, outerR, startDeg + i * 72);
+          const pIn = polar(cx, cy, innerR, startDeg + i * 72 + 36);
+          pts.push(`${pOut.x.toFixed(2)},${pOut.y.toFixed(2)}`);
+          pts.push(`${pIn.x.toFixed(2)},${pIn.y.toFixed(2)}`);
+        }
+        return pts.join(' ');
+      }
+
+      function valToRadius(val) {
+        // Maps continuous [1..5] to RANK_RADII [66..248] smoothly
+        const clamped = Math.max(1, Math.min(5, val));
+        const idx = clamped - 1;
+        const low = Math.floor(idx);
+        const high = Math.min(4, low + 1);
+        const t = idx - low;
+        return RANK_RADII[low] + (RANK_RADII[high] - RANK_RADII[low]) * t;
+      }
+
+      // Build static geometry: giant grey star & concentric black/grey star grid
+      function buildStaticGrid() {
+        const giantStarPts = starPointsStr(CX, CY, 520, 232, BASE_ANGLE);
+        document.getElementById('giant-bg-star').setAttribute('points', giantStarPts);
+        document.getElementById('giant-bg-star-clip').setAttribute('points', giantStarPts);
+        document.getElementById('giant-bg-star-mask').setAttribute('points', giantStarPts);
+
+        const gridGroup = document.getElementById('concentric-grid');
+        gridGroup.innerHTML = '';
+
+        // Outer black star cutout (Rank 5 frame)
+        el('polygon', {
+          points: starPointsStr(CX, CY, MAX_GRID_RADIUS, MAX_GRID_RADIUS * VALLEY_RATIO, BASE_ANGLE),
+          fill: '#111111'
+        }, gridGroup);
+
+        // 5 concentric thin grey star outlines (Ranks 5 down to 1)
+        const ringRadii = [
+          { r: RANK_RADII[4], stroke: '#555555', width: 2.2, fill: '#121212' },
+          { r: RANK_RADII[3], stroke: '#4c4c4c', width: 2.0, fill: '#151515' },
+          { r: RANK_RADII[2], stroke: '#484848', width: 2.0, fill: '#121212' },
+          { r: RANK_RADII[1], stroke: '#444444', width: 1.8, fill: '#161616' },
+          { r: RANK_RADII[0], stroke: '#3e3e3e', width: 1.5, fill: '#121212' }
+        ];
+
+        ringRadii.forEach((ring) => {
+          el('polygon', {
+            points: starPointsStr(CX, CY, ring.r, ring.r * VALLEY_RATIO, BASE_ANGLE),
+            fill: ring.fill,
+            stroke: ring.stroke,
+            'stroke-width': ring.width,
+            'stroke-linejoin': 'miter'
+          }, gridGroup);
+        });
+      }
+
+      // Render dynamic 3D faceted golden star, glowing core, spoke dots, and badges
+      function renderStar(values) {
+        const starGroup = document.getElementById('stat-star-group');
+        const coreGroup = document.getElementById('inner-core-star');
+        const dotsGroup = document.getElementById('spoke-dots');
+
+        starGroup.innerHTML = '';
+        coreGroup.innerHTML = '';
+        dotsGroup.innerHTML = '';
+
+        const armRadii = values.map(valToRadius);
+
+        // Compute outer peaks and inner valleys
+        const peaks = [];
+        const valleys = [];
+        for (let i = 0; i < 5; i++) {
+          const degOut = BASE_ANGLE + i * 72;
+          peaks.push(polar(CX, CY, armRadii[i], degOut));
+
+          const nextR = armRadii[(i + 1) % 5];
+          const avgR = (armRadii[i] + nextR) * 0.5;
+          const degIn = degOut + 36;
+          valleys.push(polar(CX, CY, avgR * VALLEY_RATIO, degIn));
+        }
+
+        // Draw 10 3D-shaded triangular facets (2 per arm)
+        for (let i = 0; i < 5; i++) {
+          const prevValley = valleys[(i + 4) % 5];
+          const peak = peaks[i];
+          const nextValley = valleys[i];
+          const [leftCol, rightCol] = STATS_META[i].colors;
+
+          // Left facet: center -> prevValley -> peak
+          el('polygon', {
+            points: `${CX},${CY} ${prevValley.x.toFixed(2)},${prevValley.y.toFixed(2)} ${peak.x.toFixed(2)},${peak.y.toFixed(2)}`,
+            fill: leftCol
+          }, starGroup);
+
+          // Right facet: center -> peak -> nextValley
+          el('polygon', {
+            points: `${CX},${CY} ${peak.x.toFixed(2)},${peak.y.toFixed(2)} ${nextValley.x.toFixed(2)},${nextValley.y.toFixed(2)}`,
+            fill: rightCol
+          }, starGroup);
+        }
+
+        // Crisp subtle dark-gold outline around the whole golden star
+        const outlinePts = [];
+        for (let i = 0; i < 5; i++) {
+          outlinePts.push(`${peaks[i].x.toFixed(2)},${peaks[i].y.toFixed(2)}`);
+          outlinePts.push(`${valleys[i].x.toFixed(2)},${valleys[i].y.toFixed(2)}`);
+        }
+        el('polygon', {
+          points: outlinePts.join(' '),
+          fill: 'none',
+          stroke: '#c98200',
+          'stroke-width': '1.4',
+          'stroke-linejoin': 'miter'
+        }, starGroup);
+
+        // Inner brighter lemon-yellow layered core star (scales proportionally when stats grow)
+        const minR = Math.min(...armRadii);
+        const avgAll = armRadii.reduce((a, b) => a + b, 0) / 5;
+        const coreScale = Math.min(0.46, Math.max(0.28, (minR / avgAll) * 0.44));
+
+        const corePeaks = [];
+        const coreValleys = [];
+        for (let i = 0; i < 5; i++) {
+          const degOut = BASE_ANGLE + i * 72;
+          const cr = Math.max(26, armRadii[i] * coreScale);
+          corePeaks.push(polar(CX, CY, cr, degOut));
+
+          const nextCr = Math.max(26, armRadii[(i + 1) % 5] * coreScale);
+          coreValleys.push(polar(CX, CY, ((cr + nextCr) * 0.5) * VALLEY_RATIO, degOut + 36));
+        }
+
+        for (let i = 0; i < 5; i++) {
+          const pv = coreValleys[(i + 4) % 5];
+          const pk = corePeaks[i];
+          const nv = coreValleys[i];
+
+          el('polygon', {
+            points: `${CX},${CY} ${pv.x.toFixed(2)},${pv.y.toFixed(2)} ${pk.x.toFixed(2)},${pk.y.toFixed(2)}`,
+            fill: '#f4d318',
+            opacity: '0.88'
+          }, coreGroup);
+
+          el('polygon', {
+            points: `${CX},${CY} ${pk.x.toFixed(2)},${pk.y.toFixed(2)} ${nv.x.toFixed(2)},${nv.y.toFixed(2)}`,
+            fill: '#ffea3a',
+            opacity: '0.92'
+          }, coreGroup);
+        }
+
+        // Subtle radial glow at dead center
+        el('circle', {
+          cx: CX,
+          cy: CY,
+          r: Math.max(36, avgAll * 0.35),
+          fill: 'url(#center-glow)',
+          'pointer-events': 'none'
+        }, coreGroup);
+
+        // 5 tiny dots along each spoke (Rank 1..5 positions)
+        for (let i = 0; i < 5; i++) {
+          const deg = BASE_ANGLE + i * 72;
+          const armR = armRadii[i];
+          for (let rIdx = 0; rIdx < 5; rIdx++) {
+            const dotR = RANK_RADII[rIdx];
+            const pt = polar(CX, CY, dotR, deg);
+            const isInsideGold = dotR <= armR + 1.5;
+            el('circle', {
+              cx: pt.x.toFixed(2),
+              cy: pt.y.toFixed(2),
+              r: rIdx === 4 ? '2.5' : '2.2',
+              fill: isInsideGold ? '#735700' : '#7c7c7c',
+              opacity: isInsideGold ? '0.85' : '0.9'
+            }, dotsGroup);
+          }
+        }
+      }
+
+      // Render Persona 5 Ransom-Note Cutout Stat Badges
+      function renderBadges(values) {
+        const container = document.getElementById('stat-badges');
+        container.innerHTML = '';
+
+        STATS_META.forEach((stat, idx) => {
+          const val = values[idx];
+          const rankInt = Math.max(1, Math.min(5, Math.floor(val + 0.0001)));
+          const isMax = val >= 4.99;
+
+          // Authentic color shift: warm amber-gold for Rank 1-4, electric neon yellow for MAX
+          const plateFill = isMax ? '#f3ef29' : '#f2ae12';
+          const badgeGroup = el('g', {
+            transform: `translate(${stat.badgePos.x}, ${stat.badgePos.y}) rotate(${stat.badgeTilt})`
+          }, container);
+
+          // 1. Jagged ransom-note background plates
+          stat.plates.forEach((p) => {
+            el('rect', {
+              x: p.x,
+              y: p.y,
+              width: p.w,
+              height: p.h,
+              fill: plateFill,
+              transform: `rotate(${p.rot}, ${p.x + p.w / 2}, ${p.y + p.h / 2})`
+            }, badgeGroup);
+          });
+
+          // 2. Stylized condensed per-letter typography
+          const totalChars = stat.letters.length;
+          const charStep = totalChars > 8 ? 12.2 : totalChars > 5 ? 14.8 : 19.0;
+          const boxExtraGap = 6.5;
+          const totalWidth = (totalChars - 1) * charStep + boxExtraGap;
+          const startX = -totalWidth / 2 - 3;
+
+          stat.letters.forEach((lt, cIdx) => {
+            const lx = startX + cIdx * charStep + (cIdx > 0 ? boxExtraGap : 0);
+            const ly = 6 + lt.dy;
+
+            // Signature Persona 5 black cutout frame around the first capital letter
+            if (lt.box) {
+              el('rect', {
+                x: lx - 11.5,
+                y: ly - 31,
+                width: 23,
+                height: 40,
+                fill: 'none',
+                stroke: '#101010',
+                'stroke-width': '3.2',
+                transform: `rotate(${lt.rot}, ${lx}, ${ly - 10})`
+              }, badgeGroup);
+            }
+
+            const t = el('text', {
+              x: lx.toFixed(1),
+              y: ly.toFixed(1),
+              fill: '#0e0e0e',
+              'text-anchor': 'middle',
+              'font-family': "'Anton', 'Oswald', Impact, sans-serif",
+              'font-size': (31 * lt.scale).toFixed(1),
+              transform: `rotate(${lt.rot}, ${lx}, ${ly - 10}) scale(0.72, 1.15)`
+            }, badgeGroup);
+            // Compensate x for horizontal scale(0.72, 1.15)
+            t.setAttribute('x', (lx / 0.72).toFixed(1));
+            t.setAttribute('y', (ly / 1.15).toFixed(1));
+            t.textContent = lt.ch;
+          });
+
+          // 3. Rank badge (Number 1-4, Multiplier, or jagged MAX stamp)
+          const ro = stat.rankOffset;
+          const rankGroup = el('g', {
+            transform: `translate(${ro.x}, ${ro.y})`
+          }, badgeGroup);
+
+          if (multiplierMode) {
+            // Life RPG Multiplier pill
+            el('polygon', {
+              points: '-2,-18 68,-24 62,12 -6,16',
+              fill: isMax ? '#f3ef29' : '#f2ae12',
+              stroke: '#0e0e0e',
+              'stroke-width': '2.5'
+            }, rankGroup);
+            const mt = el('text', {
+              x: '30',
+              y: '5',
+              fill: '#0e0e0e',
+              'text-anchor': 'middle',
+              'font-family': "'Archivo Black', 'Anton', sans-serif",
+              'font-size': '19'
+            }, rankGroup);
+            mt.textContent = `${val.toFixed(2)}×`;
+          } else if (isMax) {
+            // Iconic jagged MAX banner!
+            el('polygon', {
+              points: '-4,-12 64,-24 58,-8 72,8 -2,20 4,3',
+              fill: '#f3ef29',
+              stroke: '#0e0e0e',
+              'stroke-width': '2'
+            }, rankGroup);
+            const maxText = el('text', {
+              x: '31',
+              y: '8',
+              fill: '#0e0e0e',
+              'text-anchor': 'middle',
+              'font-family': "'Archivo Black', 'Anton', Impact, sans-serif",
+              'font-size': '21',
+              'letter-spacing': '-0.5',
+              transform: 'rotate(-8, 31, 4)'
+            }, rankGroup);
+            maxText.textContent = 'MAX';
+          } else {
+            // Tilted trapezoid rank number plate (1-4)
+            el('polygon', {
+              points: '-4,-12 24,-15 20,16 -8,18',
+              fill: '#f2ae12',
+              stroke: '#0e0e0e',
+              'stroke-width': '2'
+            }, rankGroup);
+            const numText = el('text', {
+              x: '8',
+              y: '11',
+              fill: '#0e0e0e',
+              'text-anchor': 'middle',
+              'font-family': "'Archivo Black', 'Anton', sans-serif",
+              'font-size': '23',
+              transform: 'rotate(-4, 8, 5)'
+            }, rankGroup);
+            numText.textContent = String(rankInt);
+          }
+
+          // 4. White Rank Title below the stat plate
+          const titleStr = stat.titles[rankInt - 1];
+          const titleNode = el('text', {
+            x: '0',
+            y: '40',
+            fill: '#ffffff',
+            'text-anchor': 'middle',
+            'font-family': "'Inter', 'Helvetica Neue', sans-serif",
+            'font-weight': '800',
+            'font-size': '19',
+            'letter-spacing': '0.2'
+          }, badgeGroup);
+          titleNode.textContent = titleStr;
+        });
+      }
+
+      // Spring-physics animation loop for juicy Persona 5 feel
+      function stepAnimation() {
+        let settled = true;
+        const stiffness = 0.18;
+        const damping = 0.68;
+
+        for (let i = 0; i < 5; i++) {
+          const diff = targetValues[i] - currentValues[i];
+          if (Math.abs(diff) > 0.002 || Math.abs(velocities[i]) > 0.002) {
+            settled = false;
+            velocities[i] = (velocities[i] + diff * stiffness) * damping;
+            currentValues[i] += velocities[i];
+            currentValues[i] = Math.max(1, Math.min(5.15, currentValues[i]));
+          } else {
+            currentValues[i] = targetValues[i];
+            velocities[i] = 0;
+          }
+        }
+
+        renderStar(currentValues);
+
+        if (!settled) {
+          animFrameId = requestAnimationFrame(stepAnimation);
+        } else {
+          animFrameId = null;
+          renderStar(targetValues);
+        }
+      }
+
+      function updateVisuals(immediate = false) {
+        renderBadges(targetValues);
+        if (!animEnabled || immediate) {
+          if (animFrameId) {
+            cancelAnimationFrame(animFrameId);
+            animFrameId = null;
+          }
+          currentValues = [...targetValues];
+          velocities = [0, 0, 0, 0, 0];
+          renderStar(currentValues);
+        } else if (!animFrameId) {
+          animFrameId = requestAnimationFrame(stepAnimation);
+        }
+      }
+
+      // Build sidebar sliders
+      function buildSliders() {
+        const container = document.getElementById('sliders-container');
+        container.innerHTML = '';
+
+        STATS_META.forEach((stat, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'stat-control';
+
+          const head = document.createElement('div');
+          head.className = 'stat-control-head';
+
+          const label = document.createElement('label');
+          label.className = 'stat-name-label';
+          label.setAttribute('for', `slider-${stat.key}`);
+          label.textContent = stat.name;
+
+          const readout = document.createElement('span');
+          readout.className = 'stat-rank-readout';
+          readout.id = `readout-${stat.key}`;
+
+          head.appendChild(label);
+          head.appendChild(readout);
+
+          const input = document.createElement('input');
+          input.type = 'range';
+          input.className = 'stat-slider';
+          input.id = `slider-${stat.key}`;
+          input.min = '1';
+          input.max = '5';
+          input.step = multiplierMode ? '0.05' : '1';
+          input.value = String(targetValues[idx]);
+
+          input.addEventListener('input', (e) => {
+            targetValues[idx] = parseFloat(e.target.value);
+            syncReadouts();
+            updateVisuals(false);
+          });
+
+          wrap.appendChild(head);
+          wrap.appendChild(input);
+          container.appendChild(wrap);
+        });
+
+        syncReadouts();
+      }
+
+      function syncReadouts() {
+        STATS_META.forEach((stat, idx) => {
+          const val = targetValues[idx];
+          const rankInt = Math.max(1, Math.min(5, Math.floor(val + 0.0001)));
+          const isMax = val >= 4.99;
+          const readout = document.getElementById(`readout-${stat.key}`);
+          const slider = document.getElementById(`slider-${stat.key}`);
+
+          if (slider) {
+            slider.step = multiplierMode ? '0.05' : '1';
+            slider.value = String(val);
+          }
+          if (readout) {
+            readout.className = `stat-rank-readout${isMax ? ' is-max' : ''}`;
+            if (multiplierMode) {
+              readout.textContent = `${val.toFixed(2)}× · ${stat.titles[rankInt - 1]}`;
+            } else {
+              readout.textContent = isMax
+                ? `MAX · ${stat.titles[4]}`
+                : `Rank ${rankInt} · ${stat.titles[rankInt - 1]}`;
+            }
+          }
+        });
+      }
+
+      function applyPreset(vals) {
+        targetValues = [...vals];
+        syncReadouts();
+        updateVisuals(false);
+      }
+
+      // Toast helper
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const text = document.getElementById('toast-text');
+        text.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+      }
+
+      // Serialize clean SVG markup
+      function getCleanSvgString() {
+        const svgEl = document.getElementById('p5-star-svg');
+        const serializer = new XMLSerializer();
+        let source = serializer.serializeToString(svgEl);
+        if (!source.match(/^<svg[^>]+xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)) {
+          source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+        }
+        return '<?xml version="1.0" encoding="UTF-8"?>\n' + source;
+      }
+
+      // Wire controls
+      document.getElementById('preset-rank1').addEventListener('click', () => applyPreset([1, 1, 1, 1, 1]));
+      document.getElementById('preset-max').addEventListener('click', () => applyPreset([5, 5, 5, 5, 5]));
+      document.getElementById('preset-mid').addEventListener('click', () => applyPreset([4, 3, 5, 2, 4]));
+      document.getElementById('preset-random').addEventListener('click', () => {
+        const rand = () =>
+          multiplierMode
+            ? Math.round((1 + Math.random() * 4) * 20) / 20
+            : Math.floor(1 + Math.random() * 5);
+        applyPreset([rand(), rand(), rand(), rand(), rand()]);
+      });
+
+      document.getElementById('toggle-multiplier').addEventListener('change', (e) => {
+        multiplierMode = e.target.checked;
+        document.getElementById('mode-indicator').textContent = multiplierMode ? '1.00× – 5.00×' : 'Rank 1–5';
+        if (!multiplierMode) {
+          targetValues = targetValues.map((v) => Math.round(v));
+        }
+        syncReadouts();
+        updateVisuals(false);
+      });
+
+      document.getElementById('toggle-header').addEventListener('change', (e) => {
+        document.getElementById('stats-header').style.display = e.target.checked ? '' : 'none';
+      });
+
+      document.getElementById('toggle-icons').addEventListener('change', (e) => {
+        document.getElementById('theme-icons').style.display = e.target.checked ? '' : 'none';
+      });
+
+      document.getElementById('toggle-anim').addEventListener('change', (e) => {
+        animEnabled = e.target.checked;
+      });
+
+      document.getElementById('btn-pure-mode').addEventListener('click', (e) => {
+        const ws = document.getElementById('workspace');
+        const btn = e.currentTarget;
+        const isPure = ws.classList.toggle('pure-mode');
+        btn.classList.toggle('btn-active', isPure);
+        btn.querySelector('span').textContent = isPure ? 'Hiện bảng điều khiển' : 'Chế độ toàn cảnh';
+      });
+
+      document.getElementById('btn-copy-svg').addEventListener('click', () => {
+        const svgStr = getCleanSvgString();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(svgStr).then(
+            () => showToast('Đã sao chép mã SVG vào clipboard!'),
+            () => fallbackCopy(svgStr)
+          );
+        } else {
+          fallbackCopy(svgStr);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Đã sao chép mã SVG!');
+        } catch (err) {
+          showToast('Không thể sao chép tự động.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      document.getElementById('btn-download-svg').addEventListener('click', () => {
+        const svgStr = getCleanSvgString();
+        const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'persona5-social-stats-star.svg';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Đang tải file persona5-social-stats-star.svg...');
+      });
+
+      // Initialize
+      buildStaticGrid();
+      buildSliders();
+      updateVisuals(true);
+    })();
+  </script>
+</body>
+</html>

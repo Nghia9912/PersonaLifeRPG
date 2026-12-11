@@ -39,7 +39,6 @@ data class OnboardingUiState(
     val selectedAuthMethod: AuthMethod? = null,
     val displayName: String = "Joker",
     val emailInput: String = "",
-    val passwordInput: String = "",
     val authError: String? = null,
     val showGoogleSandboxDialog: Boolean = false,
     val isAuthLoading: Boolean = false,
@@ -117,7 +116,7 @@ class OnboardingViewModel(
             it.copy(
                 phase = OnboardingPhase.AUTH_SELECTION,
                 morganaMood = MorganaMood.NEUTRAL,
-                morganaText = "Cậu muốn đồng bộ bằng tài khoản Google, dùng Email, hay lưu cục bộ ngay trên máy?"
+                morganaText = "Cậu muốn đăng nhập bằng Google hoặc lưu cục bộ ngay trên máy?"
             )
         }
     }
@@ -126,7 +125,7 @@ class OnboardingViewModel(
         soundManager.play(P5Sfx.CURSOR)
         val reaction = when (method) {
             AuthMethod.GOOGLE -> MorganaMood.SMILING to "Đăng nhập Google sẽ tiện sao lưu dữ liệu đám mây về sau đấy!"
-            AuthMethod.EMAIL -> MorganaMood.NEUTRAL to "Nhập mật danh và Email của cậu để tôi ghi vào hồ sơ nhé."
+            AuthMethod.EMAIL -> MorganaMood.NEUTRAL to "Tài khoản Email chưa được kích hoạt trong phiên bản này."
             AuthMethod.LOCAL_OFFLINE -> MorganaMood.GRINNING to "Chế độ Phantom Local! Không cần mạng, toàn bộ dữ liệu nằm gọn trên máy cậu!"
         }
         _uiState.update {
@@ -194,29 +193,8 @@ class OnboardingViewModel(
         _uiState.update { it.copy(showGoogleSandboxDialog = false) }
     }
 
-    fun useSampleGoogleAccount() {
-        soundManager.play(P5Sfx.CONFIRM)
-        _uiState.update {
-            it.copy(
-                showGoogleSandboxDialog = false,
-                selectedAuthMethod = AuthMethod.GOOGLE,
-                displayName = it.displayName.ifBlank { "Joker" },
-                emailInput = "phantom.leader@gmail.com"
-            )
-        }
-        proceedToStep1FreeSlot()
-    }
-
     fun updateDisplayName(name: String) {
         _uiState.update { it.copy(displayName = name, authError = null) }
-    }
-
-    fun updateEmail(email: String) {
-        _uiState.update { it.copy(emailInput = email, authError = null) }
-    }
-
-    fun updatePassword(password: String) {
-        _uiState.update { it.copy(passwordInput = password, authError = null) }
     }
 
     fun submitEmailOrLocalAuth() {
@@ -236,31 +214,6 @@ class OnboardingViewModel(
             return
         }
 
-        if (method == AuthMethod.EMAIL) {
-            val email = state.emailInput.trim()
-            if (!email.contains("@") || !email.contains(".")) {
-                soundManager.play(P5Sfx.CANCEL)
-                _uiState.update {
-                    it.copy(
-                        authError = "Email chưa đúng định dạng.",
-                        morganaMood = MorganaMood.FROWNING,
-                        morganaText = "Kiểm tra lại địa chỉ Email xem, hình như thiếu ký tự rồi!"
-                    )
-                }
-                return
-            }
-            if (state.passwordInput.length < 6) {
-                soundManager.play(P5Sfx.CANCEL)
-                _uiState.update {
-                    it.copy(
-                        authError = "Mật khẩu cần tối thiểu 6 ký tự.",
-                        morganaMood = MorganaMood.FROWNING,
-                        morganaText = "Mật khẩu ngắn quá không an toàn đâu, ít nhất 6 ký tự nhé!"
-                    )
-                }
-                return
-            }
-        }
 
         soundManager.play(P5Sfx.CONFIRM)
         proceedToStep1FreeSlot()

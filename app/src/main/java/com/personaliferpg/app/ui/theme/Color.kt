@@ -27,4 +27,5 @@ object P5Colors {
     val CoreMid = Color(0xFFF4D318)
     val White = Color(0xFFF7F7F7)
     val Muted = Color(0xFF9A9A9A)
+    val Green = Color(0xFF58D68D)
 }

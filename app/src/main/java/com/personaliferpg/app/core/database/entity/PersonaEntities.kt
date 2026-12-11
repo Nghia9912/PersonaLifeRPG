@@ -42,3 +42,44 @@ data class ActivityArchetypeEntity(
     val intensityNotes: Int,
     val isSelectedStarter: Boolean
 )
+
+@Entity(tableName = "quest_slots")
+data class QuestSlotEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startEpochMs: Long,
+    val endEpochMs: Long,
+    val objective: String,
+    val passCriteria: String,
+    val statKey: String,
+    val difficultyFactor: Double,
+    val dayMode: String,
+    val status: String,
+    val evidenceText: String = "",
+    val milestoneId: Long? = null,
+    val createdAtEpochMs: Long,
+    val updatedAtEpochMs: Long
+)
+
+@Entity(tableName = "quest_reviews")
+data class QuestReviewEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val questId: Long,
+    val evidenceText: String,
+    val aiProposalJson: String?,
+    val qualityScore: Double,
+    val finalStatus: String,
+    val feedback: String,
+    val renegotiationHistory: String,
+    val createdAtEpochMs: Long
+)
+
+@Entity(tableName = "stat_audit_logs")
+data class StatAuditLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val statKey: String,
+    val questId: Long?,
+    val eventType: String,
+    val deltaXp: Double,
+    val formulaSnapshot: String,
+    val createdAtEpochMs: Long
+)

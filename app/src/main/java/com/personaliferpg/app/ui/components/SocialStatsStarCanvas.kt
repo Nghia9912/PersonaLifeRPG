@@ -27,11 +27,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.personaliferpg.app.domain.model.SocialStatType
 import com.personaliferpg.app.ui.theme.P5Colors
+import com.personaliferpg.app.ui.theme.P5DisplayFont
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -824,7 +824,7 @@ private fun DrawScope.drawStatBadges(
 
                 val letterStyle = TextStyle(
                     color = Color(0xFF0E0E0E),
-                    fontFamily = FontFamily.SansSerif,
+                    fontFamily = P5DisplayFont,
                     fontWeight = FontWeight.Black,
                     fontSize = (31f * lt.scale).toSp()
                 )
@@ -856,7 +856,7 @@ private fun DrawScope.drawStatBadges(
                         text = String.format(java.util.Locale.US, "%.2f×", valFloat),
                         style = TextStyle(
                             color = Color(0xFF0E0E0E),
-                            fontFamily = FontFamily.SansSerif,
+                            fontFamily = P5DisplayFont,
                             fontWeight = FontWeight.Black,
                             fontSize = 18f.toSp()
                         )
@@ -877,7 +877,7 @@ private fun DrawScope.drawStatBadges(
                         text = "MAX",
                         style = TextStyle(
                             color = Color(0xFF0E0E0E),
-                            fontFamily = FontFamily.SansSerif,
+                            fontFamily = P5DisplayFont,
                             fontWeight = FontWeight.Black,
                             fontSize = 20f.toSp()
                         )
@@ -901,7 +901,7 @@ private fun DrawScope.drawStatBadges(
                         text = rankInt.toString(),
                         style = TextStyle(
                             color = Color(0xFF0E0E0E),
-                            fontFamily = FontFamily.SansSerif,
+                            fontFamily = P5DisplayFont,
                             fontWeight = FontWeight.Black,
                             fontSize = 22f.toSp()
                         )
@@ -922,7 +922,7 @@ private fun DrawScope.drawStatBadges(
                 text = meta.statType.titleForRank(rankInt),
                 style = TextStyle(
                     color = Color.White,
-                    fontFamily = FontFamily.SansSerif,
+                    fontFamily = P5DisplayFont,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 19f.toSp()
                 )
@@ -946,7 +946,7 @@ private fun DrawScope.drawStatsSpeechBubbleHeader(textMeasurer: TextMeasurer) {
             text = "Stats",
             style = TextStyle(
                 color = Color.White,
-                fontFamily = FontFamily.SansSerif,
+                fontFamily = P5DisplayFont,
                 fontWeight = FontWeight.Black,
                 fontSize = 46f.toSp()
             )

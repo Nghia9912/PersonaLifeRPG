@@ -2,6 +2,7 @@ package com.personaliferpg.app
 
 import com.personaliferpg.app.domain.engine.StarterCatalog
 import com.personaliferpg.app.domain.engine.StatFormula
+import com.personaliferpg.app.domain.engine.TimeSlotValidator
 import com.personaliferpg.app.domain.model.CalendarDisplayState
 import com.personaliferpg.app.domain.model.DayPeriod
 import com.personaliferpg.app.domain.model.SocialStatType
@@ -12,6 +13,34 @@ import org.junit.Test
 import java.time.LocalDateTime
 
 class Stage1DomainTest {
+
+    @Test
+    fun timeSlotValidator_requiresOneObjectiveAndPassCriteria() {
+        assertEquals(
+            "Objective chưa được nhập.",
+            TimeSlotValidator.validate(1000, 2000, "", "Hoàn thành", 0)
+        )
+        assertEquals(
+            "Pass Criteria chưa được công bố.",
+            TimeSlotValidator.validate(1000, 2000, "Viết code", "", 0)
+        )
+    }
+
+    @Test
+    fun timeSlotValidator_rejectsInvalidTimeAndOverlap() {
+        assertEquals(
+            "Thời gian kết thúc phải sau thời gian bắt đầu.",
+            TimeSlotValidator.validate(2000, 1000, "Viết code", "Build pass", 0)
+        )
+        assertEquals(
+            "Khung giờ này chồng lên Time Slot đã có.",
+            TimeSlotValidator.validate(1000, 2000, "Viết code", "Build pass", 1)
+        )
+        assertEquals(
+            null,
+            TimeSlotValidator.validate(1000, 2000, "Viết code", "Build pass", 0)
+        )
+    }
 
     @Test
     fun growthMultiplier_followsLinearHiddenMathFormula() {

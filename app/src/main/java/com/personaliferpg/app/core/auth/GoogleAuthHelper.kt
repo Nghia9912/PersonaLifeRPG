@@ -71,9 +71,9 @@ class GoogleAuthHelper {
                 "Không tìm thấy tài khoản Google khả dụng trên thiết bị này. Hãy thử Email hoặc Local Offline."
             )
         } catch (e: GoogleIdTokenParsingException) {
-            GoogleSignInResult.Error("Không đọc được Google ID Token: ${e.localizedMessage ?: ""}")
+            GoogleSignInResult.Error("Không đọc được thông tin Google hợp lệ.")
         } catch (e: GetCredentialException) {
-            GoogleSignInResult.Error(e.localizedMessage ?: "Đăng nhập Google thất bại.")
+            GoogleSignInResult.Error("Đăng nhập Google thất bại. Hãy thử lại.")
         }
     }
 }

@@ -57,6 +57,7 @@ import com.personaliferpg.app.ui.theme.P5DisplayFont
 fun HomeScreen(
     viewModel: HomeViewModel,
     soundManager: SoundManager,
+    onOpenTimeSlots: () -> Unit,
     onRestartOnboarding: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -137,6 +138,19 @@ fun HomeScreen(
                 soundManager = soundManager,
                 portraitSize = 78.dp
             )
+
+            P5ActionPlate(
+                onClick = onOpenTimeSlots,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text(
+                    text = "TIME SLOT LOCK",
+                    color = P5Colors.Yellow,
+                    fontFamily = P5DisplayFont,
+                    fontWeight = FontWeight.Black,
+                    fontSize = 13.sp
+                )
+            }
 
             // 4. 3 hoạt động khởi đầu đã chọn trong Onboarding (tap để thử tăng stat mượt)
             if (state.starterActivities.isNotEmpty()) {

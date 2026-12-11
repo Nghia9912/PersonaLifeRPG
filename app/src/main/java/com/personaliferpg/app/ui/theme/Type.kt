@@ -10,10 +10,18 @@ import androidx.compose.ui.unit.sp
 import com.personaliferpg.app.R
 
 /**
- * Display font — placeholder cho tiêu đề / nhãn / nút bấm.
- * Sau này sẽ thay bằng ảnh asset riêng cho từng nút.
+ * Font hiển thị cho tiêu đề, nhãn và nút bấm P5.
+ * Optima Nova Black đã được đóng gói trong res/font và dùng thống nhất
+ * cho toàn bộ UI để tránh font hệ thống làm thay đổi tỷ lệ chữ.
  */
-val P5DisplayFont: FontFamily = FontFamily.SansSerif
+val P5DisplayFont = FontFamily(
+    Font(R.font.optima_nova_black, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.optima_nova_black, FontWeight.Bold, FontStyle.Normal),
+    Font(R.font.optima_nova_black, FontWeight.Black, FontStyle.Normal),
+    Font(R.font.optima_nova_black_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.optima_nova_black_italic, FontWeight.Bold, FontStyle.Italic),
+    Font(R.font.optima_nova_black_italic, FontWeight.Black, FontStyle.Italic)
+)
 
 /**
  * Optima Nova LT Black — font chính cho lời thoại Morgana

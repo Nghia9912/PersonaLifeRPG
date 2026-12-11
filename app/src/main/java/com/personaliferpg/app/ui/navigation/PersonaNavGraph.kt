@@ -21,11 +21,14 @@ import com.personaliferpg.app.ui.feature.home.HomeScreen
 import com.personaliferpg.app.ui.feature.home.HomeViewModel
 import com.personaliferpg.app.ui.feature.onboarding.OnboardingScreen
 import com.personaliferpg.app.ui.feature.onboarding.OnboardingViewModel
+import com.personaliferpg.app.ui.feature.timeslot.TimeSlotScreen
+import com.personaliferpg.app.ui.feature.timeslot.TimeSlotViewModel
 import com.personaliferpg.app.ui.theme.P5Colors
 
 private object Routes {
     const val ONBOARDING = "onboarding"
     const val HOME = "home"
+    const val TIMESLOT = "timeslot"
 }
 
 @Composable
@@ -85,11 +88,28 @@ fun PersonaNavGraph(appContainer: AppContainer) {
             HomeScreen(
                 viewModel = homeVm,
                 soundManager = appContainer.soundManager,
+                onOpenTimeSlots = {
+                    navController.navigate(Routes.TIMESLOT)
+                },
                 onRestartOnboarding = {
                     navController.navigate(Routes.ONBOARDING) {
                         popUpTo(Routes.HOME) { inclusive = true }
                     }
                 }
+            )
+        }
+
+        composable(Routes.TIMESLOT) {
+            val timeSlotVm: TimeSlotViewModel = viewModel(
+                factory = TimeSlotViewModel.Factory(
+                    repository = appContainer.playerRepository,
+                    soundManager = appContainer.soundManager
+                )
+            )
+            TimeSlotScreen(
+                viewModel = timeSlotVm,
+                soundManager = appContainer.soundManager,
+                onBack = { navController.popBackStack() }
             )
         }
     }

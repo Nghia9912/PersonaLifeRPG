@@ -5,12 +5,17 @@ import com.personaliferpg.app.core.database.PersonaDatabase
 import com.personaliferpg.app.core.database.entity.ActivityArchetypeEntity
 import com.personaliferpg.app.core.database.entity.LifeStatEntity
 import com.personaliferpg.app.core.database.entity.PalaceEntity
+import com.personaliferpg.app.core.database.entity.QuestReviewEntity
+import com.personaliferpg.app.core.database.entity.QuestSlotEntity
+import com.personaliferpg.app.core.database.entity.StatAuditLogEntity
 import com.personaliferpg.app.core.database.entity.UserProfileEntity
 import com.personaliferpg.app.domain.engine.StarterCatalog
 import com.personaliferpg.app.domain.engine.StatFormula
+import com.personaliferpg.app.domain.engine.TimeSlotValidator
 import com.personaliferpg.app.domain.model.AuthMethod
 import com.personaliferpg.app.domain.model.FreeTimeSlot
 import com.personaliferpg.app.domain.model.SocialStatType
+import com.personaliferpg.app.domain.model.TimeSlotStatus
 import kotlinx.coroutines.flow.Flow
 import java.util.concurrent.TimeUnit
 
@@ -21,6 +26,9 @@ class PlayerRepository(
     private val lifeStatDao = database.lifeStatDao()
     private val palaceDao = database.palaceDao()
     private val activityDao = database.activityDao()
+    private val questSlotDao = database.questSlotDao()
+    private val questReviewDao = database.questReviewDao()
+    private val statAuditLogDao = database.statAuditLogDao()
 
     fun observeProfile(): Flow<UserProfileEntity?> = userProfileDao.observeProfile()
 
@@ -30,6 +38,10 @@ class PlayerRepository(
 
     fun observeSelectedStarters(): Flow<List<ActivityArchetypeEntity>> =
         activityDao.observeSelectedStarters()
+
+    fun observeQuestSlots(): Flow<List<QuestSlotEntity>> = questSlotDao.observeAll()
+
+    fun observeAuditLogs(): Flow<List<StatAuditLogEntity>> = statAuditLogDao.observeAll()
 
     suspend fun isOnboardingCompleted(): Boolean {
         return userProfileDao.getProfileOnce()?.onboardingCompleted == true
@@ -166,6 +178,147 @@ class PlayerRepository(
         lifeStatDao.upsertAll(baseStats)
     }
 
+    suspend fun createQuestSlot(
+        startEpochMs: Long,
+        endEpochMs: Long,
+        objective: String,
+        passCriteria: String,
+        statKey: String,
+        difficultyFactor: Double,
+        dayMode: String
+    ): Result<Long> {
+        val overlapCount = questSlotDao.countOverlaps(startEpochMs, endEpochMs)
+        val validationError = TimeSlotValidator.validate(
+            startEpochMs = startEpochMs,
+            endEpochMs = endEpochMs,
+            objective = objective,
+            passCriteria = passCriteria,
+            existingOverlapCount = overlapCount
+        )
+        if (validationError != null) return Result.failure(IllegalArgumentException(validationError))
+
+        val now = System.currentTimeMillis()
+        val id = questSlotDao.insert(
+            QuestSlotEntity(
+                startEpochMs = startEpochMs,
+                endEpochMs = endEpochMs,
+                objective = objective.trim(),
+                passCriteria = passCriteria.trim(),
+                statKey = statKey,
+                difficultyFactor = difficultyFactor,
+                dayMode = dayMode,
+                status = TimeSlotStatus.PLANNED.name,
+                createdAtEpochMs = now,
+                updatedAtEpochMs = now
+            )
+        )
+        return Result.success(id)
+    }
+
+    suspend fun startQuestSlot(slotId: Long): Result<Unit> {
+        val slot = questSlotDao.getById(slotId)
+            ?: return Result.failure(IllegalArgumentException("Không tìm thấy Time Slot."))
+        if (slot.status != TimeSlotStatus.PLANNED.name) {
+            return Result.failure(IllegalArgumentException("Chỉ có thể bắt đầu Time Slot ở trạng thái PLANNED."))
+        }
+        val activeCount = questSlotDao.countOverlaps(slot.startEpochMs, slot.endEpochMs)
+        if (activeCount > 1) {
+            return Result.failure(IllegalArgumentException("Đã có Time Slot active trùng khung giờ."))
+        }
+        questSlotDao.upsert(
+            slot.copy(
+                status = TimeSlotStatus.ACTIVE.name,
+                updatedAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    suspend fun completeQuestSlot(
+        slotId: Long,
+        finalStatus: TimeSlotStatus,
+        evidenceText: String,
+        qualityScore: Double,
+        feedback: String
+    ): Result<Unit> {
+        val slot = questSlotDao.getById(slotId)
+            ?: return Result.failure(IllegalArgumentException("Không tìm thấy Time Slot."))
+        if (finalStatus == TimeSlotStatus.PLANNED ||
+            finalStatus == TimeSlotStatus.ACTIVE ||
+            finalStatus == TimeSlotStatus.CANCELLED
+        ) {
+            return Result.failure(IllegalArgumentException("Trạng thái hoàn thành không hợp lệ."))
+        }
+
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            questSlotDao.upsert(
+                slot.copy(
+                    status = finalStatus.name,
+                    evidenceText = evidenceText.trim(),
+                    updatedAtEpochMs = now
+                )
+            )
+            questReviewDao.insert(
+                QuestReviewEntity(
+                    questId = slot.id,
+                    evidenceText = evidenceText.trim(),
+                    aiProposalJson = null,
+                    qualityScore = qualityScore.coerceIn(0.0, 1.5),
+                    finalStatus = finalStatus.name,
+                    feedback = feedback.trim(),
+                    renegotiationHistory = "",
+                    createdAtEpochMs = now
+                )
+            )
+
+            if (finalStatus == TimeSlotStatus.PASS) {
+                val existing = lifeStatDao.getByKey(slot.statKey)
+                if (existing != null) {
+                    val diminishingFactor = if (existing.lifetimeXp >= 200.0) 0.8 else 1.0
+                    val deltaXp = StatFormula.computeQuestDeltaXp(
+                        basePoints = 12.0,
+                        difficultyFactor = slot.difficultyFactor,
+                        qualityScore = qualityScore,
+                        diminishingFactor = diminishingFactor
+                    )
+                    lifeStatDao.upsert(
+                        existing.copy(
+                            lifetimeXp = existing.lifetimeXp + deltaXp,
+                            activeXp = existing.activeXp + deltaXp,
+                            lastActivityAtEpochMs = now
+                        )
+                    )
+                    statAuditLogDao.insert(
+                        StatAuditLogEntity(
+                            statKey = slot.statKey,
+                            questId = slot.id,
+                            eventType = "GAIN",
+                            deltaXp = deltaXp,
+                            formulaSnapshot = "B=12;D=${
+                                slot.difficultyFactor
+                            };Q=${qualityScore.coerceIn(0.0, 1.5)};DR=$diminishingFactor",
+                            createdAtEpochMs = now
+                        )
+                    )
+                }
+            }
+        }
+        return Result.success(Unit)
+    }
+
+    suspend fun cancelQuestSlot(slotId: Long): Result<Unit> {
+        val slot = questSlotDao.getById(slotId)
+            ?: return Result.failure(IllegalArgumentException("Không tìm thấy Time Slot."))
+        questSlotDao.upsert(
+            slot.copy(
+                status = TimeSlotStatus.CANCELLED.name,
+                updatedAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        return Result.success(Unit)
+    }
+
     /**
      * Xóa hồ sơ để test lại luồng Onboarding từ đầu.
      */
@@ -175,6 +328,9 @@ class PlayerRepository(
             lifeStatDao.clear()
             palaceDao.clear()
             activityDao.clear()
+            questSlotDao.clear()
+            questReviewDao.clear()
+            statAuditLogDao.clear()
         }
     }
 }

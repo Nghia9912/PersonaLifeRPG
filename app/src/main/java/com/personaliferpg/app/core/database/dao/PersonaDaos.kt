@@ -7,6 +7,9 @@ import androidx.room.Query
 import com.personaliferpg.app.core.database.entity.ActivityArchetypeEntity
 import com.personaliferpg.app.core.database.entity.LifeStatEntity
 import com.personaliferpg.app.core.database.entity.PalaceEntity
+import com.personaliferpg.app.core.database.entity.QuestReviewEntity
+import com.personaliferpg.app.core.database.entity.QuestSlotEntity
+import com.personaliferpg.app.core.database.entity.StatAuditLogEntity
 import com.personaliferpg.app.core.database.entity.UserProfileEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -64,5 +67,50 @@ interface ActivityDao {
     suspend fun upsertAll(activities: List<ActivityArchetypeEntity>)
 
     @Query("DELETE FROM activity_archetypes")
+    suspend fun clear()
+}
+
+@Dao
+interface QuestSlotDao {
+    @Query("SELECT * FROM quest_slots ORDER BY startEpochMs DESC")
+    fun observeAll(): Flow<List<QuestSlotEntity>>
+
+    @Query("SELECT * FROM quest_slots WHERE status IN ('PLANNED','ACTIVE','NEEDS_REVIEW') ORDER BY startEpochMs DESC")
+    fun observeOpenSlots(): Flow<List<QuestSlotEntity>>
+
+    @Query("SELECT * FROM quest_slots WHERE id = :id")
+    suspend fun getById(id: Long): QuestSlotEntity?
+
+    @Query("SELECT COUNT(*) FROM quest_slots WHERE status IN ('PLANNED','ACTIVE','NEEDS_REVIEW') AND startEpochMs < :endEpochMs AND endEpochMs > :startEpochMs")
+    suspend fun countOverlaps(startEpochMs: Long, endEpochMs: Long): Int
+
+    @Insert
+    suspend fun insert(slot: QuestSlotEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(slot: QuestSlotEntity)
+
+    @Query("DELETE FROM quest_slots")
+    suspend fun clear()
+}
+
+@Dao
+interface QuestReviewDao {
+    @Insert
+    suspend fun insert(review: QuestReviewEntity): Long
+
+    @Query("DELETE FROM quest_reviews")
+    suspend fun clear()
+}
+
+@Dao
+interface StatAuditLogDao {
+    @Query("SELECT * FROM stat_audit_logs ORDER BY createdAtEpochMs DESC")
+    fun observeAll(): Flow<List<StatAuditLogEntity>>
+
+    @Insert
+    suspend fun insert(log: StatAuditLogEntity): Long
+
+    @Query("DELETE FROM stat_audit_logs")
     suspend fun clear()
 }

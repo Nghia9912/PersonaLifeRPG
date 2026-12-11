@@ -25,10 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -39,9 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,8 +43,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,7 +79,7 @@ fun OnboardingScreen(
             textContentColor = P5Colors.White,
             title = {
                 Text(
-                    text = "GOOGLE SIGN-IN (SANDBOX)",
+                    text = "GOOGLE SIGN-IN CHƯA CẤU HÌNH",
                     fontFamily = P5DisplayFont,
                     fontWeight = FontWeight.Black,
                     fontSize = 16.sp
@@ -95,20 +87,20 @@ fun OnboardingScreen(
             },
             text = {
                 Text(
-                    text = "App đã tích hợp sẵn Credential Manager API, nhưng chưa gắn OAuth Web Client ID trong strings.xml.\n\nBạn có muốn dùng tài khoản Google mẫu để test tiếp luồng Stage 1 ngay không?",
+                    text = "Google Sign-In chưa được kích hoạt vì OAuth Web Client ID chưa được cấu hình. Chọn Local Offline để tiếp tục mà không gửi dữ liệu cá nhân lên dịch vụ.",
                     fontFamily = P5BodyFont,
                     fontSize = 13.sp,
                     lineHeight = 19.sp
                 )
             },
             confirmButton = {
-                TextButton(onClick = viewModel::useSampleGoogleAccount) {
-                    Text("DÙNG TÀI KHOẢN MẪU", color = P5Colors.Yellow, fontFamily = P5DisplayFont, fontWeight = FontWeight.Black)
+                TextButton(onClick = viewModel::dismissGoogleSandboxDialog) {
+                    Text("CHỌN LOCAL OFFLINE", color = P5Colors.Yellow, fontFamily = P5DisplayFont, fontWeight = FontWeight.Black)
                 }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissGoogleSandboxDialog) {
-                    Text("CHỌN CÁCH KHÁC", color = P5Colors.Muted, fontFamily = P5DisplayFont)
+                    Text("ĐÓNG", color = P5Colors.Muted, fontFamily = P5DisplayFont)
                 }
             }
         )
@@ -160,8 +152,6 @@ fun OnboardingScreen(
                             onSelectMethod = viewModel::selectAuthMode,
                             onGoogleSignIn = { viewModel.startGoogleSignIn(context) },
                             onUpdateName = viewModel::updateDisplayName,
-                            onUpdateEmail = viewModel::updateEmail,
-                            onUpdatePassword = viewModel::updatePassword,
                             onSubmitAuth = viewModel::submitEmailOrLocalAuth
                         )
                     }
@@ -367,12 +357,8 @@ private fun AuthSelectionContent(
     onSelectMethod: (AuthMethod) -> Unit,
     onGoogleSignIn: () -> Unit,
     onUpdateName: (String) -> Unit,
-    onUpdateEmail: (String) -> Unit,
-    onUpdatePassword: (String) -> Unit,
     onSubmitAuth: () -> Unit
 ) {
-    var passwordVisible by remember { mutableStateOf(false) }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -407,17 +393,7 @@ private fun AuthSelectionContent(
             }
         )
 
-        // 2. Email
-        AuthMethodCard(
-            title = "Tài khoản Email",
-            subtitle = "Tạo hồ sơ bằng Email & Mật khẩu cá nhân",
-            icon = Icons.Default.Email,
-            selected = state.selectedAuthMethod == AuthMethod.EMAIL,
-            accentColor = P5Colors.GoldBright,
-            onClick = { onSelectMethod(AuthMethod.EMAIL) }
-        )
-
-        // 3. Local Offline
+        // 2. Local Offline
         AuthMethodCard(
             title = "Chế độ Local Offline",
             subtitle = "Dùng ngay 100% trên máy, không cần mạng hay tài khoản",
@@ -436,10 +412,8 @@ private fun AuthSelectionContent(
             }
         }
 
-        // Form chi tiết khi chọn EMAIL hoặc LOCAL_OFFLINE
-        if (state.selectedAuthMethod == AuthMethod.EMAIL ||
-            state.selectedAuthMethod == AuthMethod.LOCAL_OFFLINE
-        ) {
+        // Form chi tiết khi chọn LOCAL_OFFLINE
+        if (state.selectedAuthMethod == AuthMethod.LOCAL_OFFLINE) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -458,36 +432,13 @@ private fun AuthSelectionContent(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (state.selectedAuthMethod == AuthMethod.EMAIL) {
-                    OutlinedTextField(
-                        value = state.emailInput,
-                        onValueChange = onUpdateEmail,
-                        label = { Text("Địa chỉ Email", fontFamily = P5BodyFont) },
-                        placeholder = { Text("name@example.com", fontFamily = P5BodyFont) },
-                        singleLine = true,
-                        colors = p5TextFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = state.passwordInput,
-                        onValueChange = onUpdatePassword,
-                        label = { Text("Mật khẩu (tối thiểu 6 ký tự)", fontFamily = P5BodyFont) },
-                        singleLine = true,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        trailingIcon = {
-                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(
-                                    imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = "Hiện/ẩn mật khẩu",
-                                    tint = P5Colors.Muted
-                                )
-                            }
-                        },
-                        colors = p5TextFieldColors(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                Text(
+                    text = "Chế độ này không gửi dữ liệu mục tiêu, lịch hoặc bằng chứng lên máy chủ.",
+                    color = P5Colors.Muted,
+                    fontFamily = P5BodyFont,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp
+                )
 
                 if (state.authError != null) {
                     Text(
@@ -504,10 +455,7 @@ private fun AuthSelectionContent(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = if (state.selectedAuthMethod == AuthMethod.LOCAL_OFFLINE)
-                            "VÀO CHẾ ĐỘ LOCAL OFFLINE ▶"
-                        else
-                            "XÁC NHẬN HỒ SƠ EMAIL ▶",
+                        text = "VÀO CHẾ ĐỘ LOCAL OFFLINE ▶",
                         color = P5Colors.White,
                         fontFamily = P5DisplayFont,
                         fontWeight = FontWeight.Black,
