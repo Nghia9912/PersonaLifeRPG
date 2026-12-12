@@ -91,6 +91,76 @@ object StarterCatalog {
             description = "Ngủ đúng giờ, chuẩn bị trang phục và giữ giao tiếp tự tin",
             primaryStat = SocialStatType.CHARM,
             intensityNotes = 1
+        ),
+        StarterActivityTemplate(
+            id = "journal_reflection",
+            title = "Viết nhật ký phản tư",
+            description = "Ghi lại một điều đã học, một điều biết ơn và một bước tiếp theo",
+            primaryStat = SocialStatType.KNOWLEDGE,
+            intensityNotes = 1
+        ),
+        StarterActivityTemplate(
+            id = "walk_outdoors",
+            title = "Đi bộ ngoài trời",
+            description = "Đi bộ hoặc vận động nhẹ trong khoảng thời gian phù hợp với sức khỏe",
+            primaryStat = SocialStatType.GUTS,
+            intensityNotes = 1
+        ),
+        StarterActivityTemplate(
+            id = "cook_simple_meal",
+            title = "Tự chuẩn bị bữa ăn",
+            description = "Chuẩn bị một bữa ăn đơn giản, đủ dinh dưỡng và an toàn",
+            primaryStat = SocialStatType.PROFICIENCY,
+            intensityNotes = 1
+        ),
+        StarterActivityTemplate(
+            id = "practice_mindfulness",
+            title = "Tĩnh tâm vài phút",
+            description = "Thở chậm, thiền hoặc nghỉ yên trong vài phút mà không ép bản thân",
+            primaryStat = SocialStatType.KINDNESS,
+            intensityNotes = 1
+        ),
+        StarterActivityTemplate(
+            id = "ask_for_feedback",
+            title = "Xin phản hồi cụ thể",
+            description = "Hỏi một người đáng tin về một điểm có thể cải thiện trong công việc",
+            primaryStat = SocialStatType.GUTS,
+            intensityNotes = 2
+        ),
+        StarterActivityTemplate(
+            id = "practice_presentation",
+            title = "Luyện trình bày",
+            description = "Giải thích một ý tưởng trong vài phút và tự nhận xét độ rõ ràng",
+            primaryStat = SocialStatType.CHARM,
+            intensityNotes = 2
+        ),
+        StarterActivityTemplate(
+            id = "organize_finances",
+            title = "Xem lại chi tiêu",
+            description = "Ghi nhận các khoản chi gần đây và chọn một điều chỉnh thực tế",
+            primaryStat = SocialStatType.KNOWLEDGE,
+            intensityNotes = 2
+        ),
+        StarterActivityTemplate(
+            id = "creative_practice",
+            title = "Tạo một bản nháp sáng tạo",
+            description = "Vẽ, viết, làm nhạc hoặc tạo một bản nháp nhỏ thay vì chờ hoàn hảo",
+            primaryStat = SocialStatType.PROFICIENCY,
+            intensityNotes = 2
+        ),
+        StarterActivityTemplate(
+            id = "meaningful_check_in",
+            title = "Kết nối chân thành",
+            description = "Chủ động hỏi thăm một người và dành thời gian lắng nghe",
+            primaryStat = SocialStatType.KINDNESS,
+            intensityNotes = 2
+        ),
+        StarterActivityTemplate(
+            id = "wind_down_routine",
+            title = "Chuẩn bị nghỉ ngơi",
+            description = "Tắt màn hình sớm hơn, thư giãn và chuẩn bị cho giấc ngủ",
+            primaryStat = SocialStatType.KINDNESS,
+            intensityNotes = 1
         )
     )
 

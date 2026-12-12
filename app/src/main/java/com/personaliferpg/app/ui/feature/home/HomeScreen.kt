@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.personaliferpg.app.BuildConfig
 import com.personaliferpg.app.core.audio.SoundManager
 import com.personaliferpg.app.core.database.entity.ActivityArchetypeEntity
 import com.personaliferpg.app.domain.engine.StatFormula
@@ -57,7 +58,10 @@ import com.personaliferpg.app.ui.theme.P5DisplayFont
 fun HomeScreen(
     viewModel: HomeViewModel,
     soundManager: SoundManager,
-    onOpenTimeSlots: () -> Unit,
+    onOpenTimeSlots: (DailyMode) -> Unit,
+    onOpenMementos: (DailyMode) -> Unit,
+    onScheduleMemento: (String, DailyMode) -> Unit,
+    onOpenPalaces: () -> Unit,
     onRestartOnboarding: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -108,7 +112,7 @@ fun HomeScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Tune,
-                    contentDescription = "Tùy chọn Stage 1",
+                    contentDescription = "Tùy chọn",
                     tint = P5Colors.White
                 )
             }
@@ -121,6 +125,11 @@ fun HomeScreen(
                 .padding(horizontal = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            TodayBriefing(
+                state = state,
+                onModeSelected = viewModel::setDailyMode
+            )
+
             // 2. Ngôi sao Social Stats (chuyển thể 100% từ thiết kế HTML/SVG)
             SocialStatsStarCanvas(
                 stats = state.starState,
@@ -139,20 +148,49 @@ fun HomeScreen(
                 portraitSize = 78.dp
             )
 
-            P5ActionPlate(
-                onClick = onOpenTimeSlots,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "TIME SLOT LOCK",
-                    color = P5Colors.Yellow,
-                    fontFamily = P5DisplayFont,
-                    fontWeight = FontWeight.Black,
-                    fontSize = 13.sp
-                )
+                P5ActionPlate(onClick = { onOpenTimeSlots(state.dailyMode) }, modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "TIME SLOT",
+                        color = P5Colors.Yellow,
+                        fontFamily = P5DisplayFont,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.sp
+                    )
+                }
+                P5ActionPlate(
+                    onClick = { onOpenMementos(state.dailyMode) },
+                    modifier = Modifier.weight(1f),
+                    backgroundColor = P5Colors.Red
+                ) {
+                    Text(
+                        text = "MEMENTOS",
+                        color = P5Colors.Yellow,
+                        fontFamily = P5DisplayFont,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.sp
+                    )
+                }
+                P5ActionPlate(
+                    onClick = onOpenPalaces,
+                    modifier = Modifier.weight(1f),
+                    backgroundColor = P5Colors.Yellow,
+                    borderColor = P5Colors.Black
+                ) {
+                    Text(
+                        text = "PALACE",
+                        color = P5Colors.Black,
+                        fontFamily = P5DisplayFont,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 12.sp
+                    )
+                }
             }
 
-            // 4. 3 hoạt động khởi đầu đã chọn trong Onboarding (tap để thử tăng stat mượt)
+            // Quick scheduling suggestions only; XP is awarded through completed Time Slots.
             if (state.starterActivities.isNotEmpty()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -160,14 +198,14 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "HOẠT ĐỘNG KHỞI ĐẦU (CHẠM ĐỂ LUYỆN TẬP)",
+                        text = "MEMENTOS GỢI Ý",
                         color = P5Colors.Muted,
                         fontFamily = P5DisplayFont,
                         fontWeight = FontWeight.Black,
                         fontSize = 11.sp
                     )
                     Text(
-                        text = "STAGE 1 READY",
+                        text = "CHỌN ĐỂ LÊN LỊCH",
                         color = P5Colors.Yellow,
                         fontFamily = P5DisplayFont,
                         fontWeight = FontWeight.Black,
@@ -179,13 +217,87 @@ fun HomeScreen(
                     state.starterActivities.forEach { activity ->
                         StarterQuickCard(
                             activity = activity,
-                            onClick = { viewModel.practiceStarterActivity(activity) }
+                            onClick = { onScheduleMemento(activity.id, state.dailyMode) }
                         )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun TodayBriefing(state: HomeUiState, onModeSelected: (DailyMode) -> Unit) {
+    val shape = P5CutCornerShape(topRightCut = 10.dp, bottomLeftCut = 10.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(P5Colors.Panel, shape)
+            .border(1.dp, P5Colors.Border, shape)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "BRIEFING HÔM NAY",
+            color = P5Colors.Yellow,
+            fontFamily = P5DisplayFont,
+            fontWeight = FontWeight.Black,
+            fontSize = 14.sp
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DailyMode.entries.forEach { mode ->
+                P5ActionPlate(
+                    onClick = { onModeSelected(mode) },
+                    backgroundColor = if (state.dailyMode == mode) P5Colors.Red else P5Colors.Surface,
+                    borderColor = if (state.dailyMode == mode) P5Colors.Yellow else P5Colors.Border
+                ) {
+                    Text(
+                        text = mode.label.uppercase(),
+                        color = P5Colors.White,
+                        fontFamily = P5DisplayFont,
+                        fontSize = 9.sp
+                    )
+                }
+            }
+        }
+        Text(
+            text = when (state.dailyMode) {
+                DailyMode.NORMAL -> "Một mục tiêu rõ ràng, vừa sức. Có thể dừng sau một bước."
+                DailyMode.LOW_ENERGY -> "Chọn bản nhỏ nhất của việc cần làm. Nghỉ ngơi cũng hợp lệ."
+                DailyMode.CHALLENGE -> "Chọn một mục tiêu khó hơn, nhưng vẫn có tiêu chí PASS cụ thể."
+            },
+            color = P5Colors.Muted,
+            fontFamily = P5BodyFont,
+            fontSize = 12.sp
+        )
+        if (state.todaySlots.isEmpty()) {
+            Text(
+                text = "Chưa có Time Slot hôm nay — chọn Mementos để bắt đầu.",
+                color = P5Colors.White,
+                fontFamily = P5BodyFont,
+                fontSize = 12.sp
+            )
+        } else {
+            state.todaySlots.take(3).forEachIndexed { index, slot ->
+                Text(
+                    text = "${index + 1}. ${slot.objective} · ${slot.status}",
+                    color = P5Colors.White,
+                    fontFamily = P5BodyFont,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (state.todaySlots.size > 3) {
+                Text(
+                    text = "+ ${state.todaySlots.size - 3} Time Slot khác",
+                    color = P5Colors.Muted,
+                    fontFamily = P5BodyFont,
+                    fontSize = 11.sp
+                )
+            }
         }
     }
 }
@@ -230,7 +342,7 @@ private fun StarterQuickCard(
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Text(
-                text = "+ ${StatFormula.intensityNotesLabel(activity.intensityNotes)}",
+                text = "${StatFormula.intensityNotesLabel(activity.intensityNotes)} · LÊN LỊCH",
                 color = P5Colors.Yellow,
                 fontFamily = P5DisplayFont,
                 fontWeight = FontWeight.Black,
@@ -258,7 +370,7 @@ private fun HomeOptionsDialog(
         textContentColor = P5Colors.White,
         title = {
             Text(
-                text = "TÙY CHỌN & TEST STAGE 1",
+                text = if (BuildConfig.DEBUG) "TÙY CHỌN & TEST STAGE 1" else "TÙY CHỌN",
                 fontFamily = P5DisplayFont,
                 fontWeight = FontWeight.Black,
                 fontSize = 16.sp
@@ -267,7 +379,7 @@ private fun HomeOptionsDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Hồ sơ: ${state.displayName} (${state.authMethodLabel})\nSFX đã nạp: ${state.loadedSfxCount}/6 file trong res/raw/",
+                    text = "Hồ sơ: ${state.displayName} (${state.authMethodLabel})\nSFX đã nạp: ${state.loadedSfxCount}/7 file trong res/raw/",
                     color = P5Colors.Muted,
                     fontFamily = P5BodyFont,
                     fontSize = 12.sp
@@ -289,39 +401,41 @@ private fun HomeOptionsDialog(
                     onCheckedChange = onToggleIcons
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    P5ActionPlate(
-                        onClick = onPreviewMax,
-                        backgroundColor = P5Colors.Yellow,
-                        borderColor = P5Colors.Black,
-                        modifier = Modifier.weight(1f)
+                if (BuildConfig.DEBUG) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Test MAX ★", color = P5Colors.Black, fontFamily = P5DisplayFont, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                        P5ActionPlate(
+                            onClick = onPreviewMax,
+                            backgroundColor = P5Colors.Yellow,
+                            borderColor = P5Colors.Black,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Test MAX ★", color = P5Colors.Black, fontFamily = P5DisplayFont, fontWeight = FontWeight.Black, fontSize = 12.sp)
+                        }
+                        P5ActionPlate(
+                            onClick = onResetStats,
+                            backgroundColor = P5Colors.Surface,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Reset Stat ↺", color = P5Colors.White, fontFamily = P5DisplayFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
                     }
-                    P5ActionPlate(
-                        onClick = onResetStats,
-                        backgroundColor = P5Colors.Surface,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Reset Stat ↺", color = P5Colors.White, fontFamily = P5DisplayFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    }
-                }
 
-                P5ActionPlate(
-                    onClick = onReplayOnboarding,
-                    backgroundColor = P5Colors.Red,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "CHẠY LẠI ONBOARDING TỪ ĐẦU",
-                        color = P5Colors.White,
-                        fontFamily = P5DisplayFont,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 12.sp
-                    )
+                    P5ActionPlate(
+                        onClick = onReplayOnboarding,
+                        backgroundColor = P5Colors.Red,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "CHẠY LẠI ONBOARDING TỪ ĐẦU",
+                            color = P5Colors.White,
+                            fontFamily = P5DisplayFont,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
         },

@@ -7,6 +7,7 @@ import androidx.room.Query
 import com.personaliferpg.app.core.database.entity.ActivityArchetypeEntity
 import com.personaliferpg.app.core.database.entity.LifeStatEntity
 import com.personaliferpg.app.core.database.entity.PalaceEntity
+import com.personaliferpg.app.core.database.entity.PalaceMilestoneEntity
 import com.personaliferpg.app.core.database.entity.QuestReviewEntity
 import com.personaliferpg.app.core.database.entity.QuestSlotEntity
 import com.personaliferpg.app.core.database.entity.StatAuditLogEntity
@@ -48,14 +49,47 @@ interface LifeStatDao {
 
 @Dao
 interface PalaceDao {
+    @Query("SELECT * FROM palaces ORDER BY createdAtEpochMs DESC")
+    fun observeAll(): Flow<List<PalaceEntity>>
+
     @Query("SELECT * FROM palaces WHERE isActive = 1 ORDER BY createdAtEpochMs DESC LIMIT 1")
     fun observeActivePalace(): Flow<PalaceEntity?>
+
+    @Query("SELECT * FROM palaces WHERE id = :id")
+    suspend fun getById(id: Long): PalaceEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(palace: PalaceEntity): Long
 
+    @Query("UPDATE palaces SET isActive = 0 WHERE isActive = 1")
+    suspend fun deactivateActive()
+
+    @Insert
+    suspend fun insertMilestone(milestone: PalaceMilestoneEntity): Long
+
+    @Query("SELECT * FROM palace_milestones WHERE palaceId = :palaceId ORDER BY orderIndex, id")
+    fun observeMilestones(palaceId: Long): Flow<List<PalaceMilestoneEntity>>
+
+    @Query("SELECT * FROM palace_milestones ORDER BY palaceId, orderIndex, id")
+    fun observeAllMilestones(): Flow<List<PalaceMilestoneEntity>>
+
+    @Query("SELECT * FROM palace_milestones WHERE palaceId = :palaceId ORDER BY orderIndex, id")
+    suspend fun getMilestones(palaceId: Long): List<PalaceMilestoneEntity>
+
+    @Query("SELECT * FROM palace_milestones WHERE id = :id")
+    suspend fun getMilestoneById(id: Long): PalaceMilestoneEntity?
+
+    @Query("UPDATE palace_milestones SET isComplete = 1, completedAtEpochMs = :completedAtEpochMs WHERE id = :id AND isComplete = 0")
+    suspend fun completeMilestone(id: Long, completedAtEpochMs: Long)
+
+    @Query("UPDATE palaces SET infiltrationProgress = :progress, isActive = :isActive WHERE id = :id")
+    suspend fun updateProgress(id: Long, progress: Float, isActive: Boolean)
+
     @Query("DELETE FROM palaces")
     suspend fun clear()
+
+    @Query("DELETE FROM palace_milestones")
+    suspend fun clearMilestones()
 }
 
 @Dao

@@ -1,6 +1,7 @@
 package com.personaliferpg.app
 
 import com.personaliferpg.app.domain.engine.StarterCatalog
+import com.personaliferpg.app.domain.engine.PalaceProgressEngine
 import com.personaliferpg.app.domain.engine.StatFormula
 import com.personaliferpg.app.domain.engine.TimeSlotValidator
 import com.personaliferpg.app.domain.model.CalendarDisplayState
@@ -13,6 +14,15 @@ import org.junit.Test
 import java.time.LocalDateTime
 
 class Stage1DomainTest {
+
+    @Test
+    fun palaceProgress_isBasedOnCompletedSafeRoomsAndClamped() {
+        assertEquals(0f, PalaceProgressEngine.progressPercent(0, 3), 0.0001f)
+        assertEquals(50f, PalaceProgressEngine.progressPercent(1, 2), 0.0001f)
+        assertEquals(100f, PalaceProgressEngine.progressPercent(8, 4), 0.0001f)
+        assertEquals(0f, PalaceProgressEngine.progressPercent(1, 0), 0.0001f)
+        assertEquals(0f, PalaceProgressEngine.progressPercent(-1, 4), 0.0001f)
+    }
 
     @Test
     fun timeSlotValidator_requiresOneObjectiveAndPassCriteria() {
@@ -109,5 +119,12 @@ class Stage1DomainTest {
     fun starterCatalog_coversAllFiveSocialStats() {
         val coveredStats = StarterCatalog.starterActivities.map { it.primaryStat }.toSet()
         assertEquals(SocialStatType.entries.toSet(), coveredStats)
+    }
+
+    @Test
+    fun starterCatalog_hasTwentyUniqueMementos() {
+        val activities = StarterCatalog.starterActivities
+        assertEquals(20, activities.size)
+        assertEquals(activities.size, activities.map { it.id }.toSet().size)
     }
 }

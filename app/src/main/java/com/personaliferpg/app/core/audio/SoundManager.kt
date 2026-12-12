@@ -12,7 +12,8 @@ enum class P5Sfx(val resName: String) {
     CANCEL("sfx_cancel"),
     TEXT_BLIP("sfx_text_blip"),
     NOTE_UP("sfx_note_up"),
-    RANK_UP("sfx_rank_up")
+    RANK_UP("sfx_rank_up"),
+    CALLING_CARD("sfx_calling_card")
 }
 
 /**

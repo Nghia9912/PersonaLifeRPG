@@ -124,6 +124,8 @@ Mỗi Stage kết thúc bằng một bản build chạy thật được trên m�
   - Màn hình cảnh báo đặc biệt kiểu Calling Card khi Palace còn dưới 3 ngày hoặc sắp hoàn tất 100%.
 - **Tiêu chí hoàn thành (DoD):** Người dùng tạo được ít nhất 1 Palace song song với Mementos, khóa Time Slot để đẩy tiến độ Safe Rooms và thấy màn hình ăn mừng khi chinh phục xong Palace.
 
+**Implementation note:** Stage 3 MVP hiện lưu Palace/Treasure/Safe Rooms trong Room schema v3. PASS một Time Slot được gắn với Safe Room sẽ đánh dấu Safe Room hoàn thành và tính lại Infiltration Route; hoàn thành tất cả Safe Rooms sẽ chinh phục Palace. Vòng lặp hằng ngày hiện có Today Briefing, ba chế độ Normal/Low Energy/Challenge, danh mục 20 Mementos có lọc theo Social Stat và luồng đưa Memento vào Time Slot. Low Energy tạo gợi ý mục tiêu 5 phút; XP chỉ được tính qua Time Slot và quality được cố định ở mức trung tính để tránh tự chọn multiplier. Các nút test MAX/reset/replay onboarding chỉ hiện trong debug build. Foreground Timer, Renegotiate và NEEDS_REVIEW UI vẫn còn trong backlog.
+
 ### Stage 4 — Stat Decay, Rest Mode, Scripted Morgana & Polish (2 tuần)
 - **Mục tiêu:** Tạo nhịp duy trì dài hạn nhân văn và làm Morgana trở nên "sống" ngay cả khi không có internet.
 - **Hạng mục thực hiện:**

@@ -5,11 +5,13 @@ import com.personaliferpg.app.core.database.PersonaDatabase
 import com.personaliferpg.app.core.database.entity.ActivityArchetypeEntity
 import com.personaliferpg.app.core.database.entity.LifeStatEntity
 import com.personaliferpg.app.core.database.entity.PalaceEntity
+import com.personaliferpg.app.core.database.entity.PalaceMilestoneEntity
 import com.personaliferpg.app.core.database.entity.QuestReviewEntity
 import com.personaliferpg.app.core.database.entity.QuestSlotEntity
 import com.personaliferpg.app.core.database.entity.StatAuditLogEntity
 import com.personaliferpg.app.core.database.entity.UserProfileEntity
 import com.personaliferpg.app.domain.engine.StarterCatalog
+import com.personaliferpg.app.domain.engine.PalaceProgressEngine
 import com.personaliferpg.app.domain.engine.StatFormula
 import com.personaliferpg.app.domain.engine.TimeSlotValidator
 import com.personaliferpg.app.domain.model.AuthMethod
@@ -36,6 +38,14 @@ class PlayerRepository(
 
     fun observeActivePalace(): Flow<PalaceEntity?> = palaceDao.observeActivePalace()
 
+    fun observePalaces(): Flow<List<PalaceEntity>> = palaceDao.observeAll()
+
+    fun observePalaceMilestones(palaceId: Long): Flow<List<PalaceMilestoneEntity>> =
+        palaceDao.observeMilestones(palaceId)
+
+    fun observeAllPalaceMilestones(): Flow<List<PalaceMilestoneEntity>> =
+        palaceDao.observeAllMilestones()
+
     fun observeSelectedStarters(): Flow<List<ActivityArchetypeEntity>> =
         activityDao.observeSelectedStarters()
 
@@ -45,6 +55,74 @@ class PlayerRepository(
 
     suspend fun isOnboardingCompleted(): Boolean {
         return userProfileDao.getProfileOnce()?.onboardingCompleted == true
+    }
+
+    suspend fun createPalace(
+        title: String,
+        deadlineEpochMs: Long,
+        targetStatKey: String,
+        treasure: String,
+        firstMilestoneTitle: String
+    ): Result<Long> {
+        val cleanTitle = title.trim()
+        val cleanMilestone = firstMilestoneTitle.trim()
+        if (cleanTitle.isEmpty()) return Result.failure(IllegalArgumentException("Nhập tên Palace."))
+        if (cleanMilestone.isEmpty()) return Result.failure(IllegalArgumentException("Nhập Safe Room đầu tiên."))
+        if (deadlineEpochMs <= System.currentTimeMillis()) {
+            return Result.failure(IllegalArgumentException("Deadline phải nằm trong tương lai."))
+        }
+
+        val palaceId = database.withTransaction {
+            palaceDao.deactivateActive()
+            val now = System.currentTimeMillis()
+            val id = palaceDao.insert(
+                PalaceEntity(
+                    title = cleanTitle,
+                    targetStatKey = targetStatKey,
+                    deadlineEpochMs = deadlineEpochMs,
+                    infiltrationProgress = 0f,
+                    isActive = true,
+                    createdAtEpochMs = now,
+                    treasure = treasure.trim()
+                )
+            )
+            palaceDao.insertMilestone(
+                PalaceMilestoneEntity(
+                    palaceId = id,
+                    title = cleanMilestone,
+                    orderIndex = 0,
+                    createdAtEpochMs = now
+                )
+            )
+            id
+        }
+        return Result.success(palaceId)
+    }
+
+    suspend fun addPalaceMilestone(palaceId: Long, title: String): Result<Unit> {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return Result.failure(IllegalArgumentException("Nhập tên Safe Room."))
+        return database.withTransaction {
+            val palace = palaceDao.getById(palaceId)
+                ?: return@withTransaction Result.failure(IllegalArgumentException("Không tìm thấy Palace."))
+            if (!palace.isActive) {
+                return@withTransaction Result.failure(IllegalArgumentException("Chỉ có thể thêm Safe Room vào Palace đang hoạt động."))
+            }
+            val rooms = palaceDao.getMilestones(palaceId)
+            palaceDao.insertMilestone(
+                PalaceMilestoneEntity(
+                    palaceId = palaceId,
+                    title = cleanTitle,
+                    orderIndex = rooms.size,
+                    createdAtEpochMs = System.currentTimeMillis()
+                )
+            )
+            val updatedMilestones = palaceDao.getMilestones(palaceId)
+            val completed = updatedMilestones.count { it.isComplete }
+            val progress = PalaceProgressEngine.progressPercent(completed, updatedMilestones.size)
+            palaceDao.updateProgress(palaceId, progress, progress < 100f)
+            Result.success(Unit)
+        }
     }
 
     /**
@@ -107,13 +185,22 @@ class PlayerRepository(
             }
             lifeStatDao.upsertAll(initialStats)
 
-            palaceDao.insert(
+            val firstPalaceId = palaceDao.insert(
                 PalaceEntity(
                     title = cleanPalace,
                     targetStatKey = firstPalaceStat.name,
                     deadlineEpochMs = now + TimeUnit.DAYS.toMillis(30),
                     infiltrationProgress = 0.0f,
                     isActive = true,
+                    createdAtEpochMs = now,
+                    treasure = "Thành quả khi hoàn thành mục tiêu"
+                )
+            )
+            palaceDao.insertMilestone(
+                PalaceMilestoneEntity(
+                    palaceId = firstPalaceId,
+                    title = "Safe Room 1",
+                    orderIndex = 0,
                     createdAtEpochMs = now
                 )
             )
@@ -130,26 +217,6 @@ class PlayerRepository(
             }
             activityDao.upsertAll(starterEntities)
         }
-    }
-
-    /**
-     * Dùng để kiểm tra tương tác tăng stat ở màn hình chính (tiền đề cho Stage 2 Quest loop).
-     */
-    suspend fun logStarterPractice(activity: ActivityArchetypeEntity) {
-        val statKey = activity.primaryStatKey
-        val existing = lifeStatDao.getByKey(statKey) ?: return
-        val deltaXp = StatFormula.computeQuestDeltaXp(
-            basePoints = activity.intensityNotes * 16.0,
-            difficultyFactor = 1.0,
-            qualityScore = 1.0
-        )
-        lifeStatDao.upsert(
-            existing.copy(
-                lifetimeXp = existing.lifetimeXp + deltaXp,
-                activeXp = existing.activeXp + deltaXp,
-                lastActivityAtEpochMs = System.currentTimeMillis()
-            )
-        )
     }
 
     suspend fun boostAllStatsToMaxForPreview() {
@@ -185,8 +252,23 @@ class PlayerRepository(
         passCriteria: String,
         statKey: String,
         difficultyFactor: Double,
-        dayMode: String
+        dayMode: String,
+        palaceId: Long? = null,
+        milestoneId: Long? = null
     ): Result<Long> {
+        if ((palaceId == null) != (milestoneId == null)) {
+            return Result.failure(IllegalArgumentException("Chọn cả Palace và Safe Room, hoặc không chọn mục tiêu Palace."))
+        }
+        if (palaceId != null && milestoneId != null) {
+            val palace = palaceDao.getById(palaceId)
+                ?: return Result.failure(IllegalArgumentException("Không tìm thấy Palace."))
+            if (!palace.isActive) return Result.failure(IllegalArgumentException("Palace này không còn hoạt động."))
+            val milestone = palaceDao.getMilestoneById(milestoneId)
+                ?: return Result.failure(IllegalArgumentException("Không tìm thấy Safe Room."))
+            if (milestone.palaceId != palaceId || milestone.isComplete) {
+                return Result.failure(IllegalArgumentException("Safe Room không thuộc Palace đang chọn hoặc đã hoàn thành."))
+            }
+        }
         val overlapCount = questSlotDao.countOverlaps(startEpochMs, endEpochMs)
         val validationError = TimeSlotValidator.validate(
             startEpochMs = startEpochMs,
@@ -208,6 +290,8 @@ class PlayerRepository(
                 difficultyFactor = difficultyFactor,
                 dayMode = dayMode,
                 status = TimeSlotStatus.PLANNED.name,
+                palaceId = palaceId,
+                milestoneId = milestoneId,
                 createdAtEpochMs = now,
                 updatedAtEpochMs = now
             )
@@ -238,11 +322,8 @@ class PlayerRepository(
         slotId: Long,
         finalStatus: TimeSlotStatus,
         evidenceText: String,
-        qualityScore: Double,
         feedback: String
     ): Result<Unit> {
-        val slot = questSlotDao.getById(slotId)
-            ?: return Result.failure(IllegalArgumentException("Không tìm thấy Time Slot."))
         if (finalStatus == TimeSlotStatus.PLANNED ||
             finalStatus == TimeSlotStatus.ACTIVE ||
             finalStatus == TimeSlotStatus.CANCELLED
@@ -251,7 +332,12 @@ class PlayerRepository(
         }
 
         val now = System.currentTimeMillis()
-        database.withTransaction {
+        return database.withTransaction {
+            val slot = questSlotDao.getById(slotId)
+                ?: return@withTransaction Result.failure(IllegalArgumentException("Không tìm thấy Time Slot."))
+            if (slot.status != TimeSlotStatus.ACTIVE.name) {
+                return@withTransaction Result.failure(IllegalArgumentException("Chỉ Time Slot ACTIVE mới có thể được chấm; kết quả không thể ghi lặp."))
+            }
             questSlotDao.upsert(
                 slot.copy(
                     status = finalStatus.name,
@@ -264,7 +350,7 @@ class PlayerRepository(
                     questId = slot.id,
                     evidenceText = evidenceText.trim(),
                     aiProposalJson = null,
-                    qualityScore = qualityScore.coerceIn(0.0, 1.5),
+                    qualityScore = 1.0,
                     finalStatus = finalStatus.name,
                     feedback = feedback.trim(),
                     renegotiationHistory = "",
@@ -279,7 +365,7 @@ class PlayerRepository(
                     val deltaXp = StatFormula.computeQuestDeltaXp(
                         basePoints = 12.0,
                         difficultyFactor = slot.difficultyFactor,
-                        qualityScore = qualityScore,
+                        qualityScore = 1.0,
                         diminishingFactor = diminishingFactor
                     )
                     lifeStatDao.upsert(
@@ -295,16 +381,26 @@ class PlayerRepository(
                             questId = slot.id,
                             eventType = "GAIN",
                             deltaXp = deltaXp,
-                            formulaSnapshot = "B=12;D=${
-                                slot.difficultyFactor
-                            };Q=${qualityScore.coerceIn(0.0, 1.5)};DR=$diminishingFactor",
+                            formulaSnapshot = "B=12;D=${slot.difficultyFactor};Q=1.0;DR=$diminishingFactor",
                             createdAtEpochMs = now
                         )
                     )
                 }
+                val palaceId = slot.palaceId
+                val milestoneId = slot.milestoneId
+                if (palaceId != null && milestoneId != null) {
+                    val milestone = palaceDao.getMilestoneById(milestoneId)
+                    if (milestone != null && milestone.palaceId == palaceId && !milestone.isComplete) {
+                        palaceDao.completeMilestone(milestoneId, now)
+                        val milestones = palaceDao.getMilestones(palaceId)
+                        val completed = milestones.count { it.isComplete }
+                        val progress = PalaceProgressEngine.progressPercent(completed, milestones.size)
+                        palaceDao.updateProgress(palaceId, progress, progress < 100f)
+                    }
+                }
             }
+            Result.success(Unit)
         }
-        return Result.success(Unit)
     }
 
     suspend fun cancelQuestSlot(slotId: Long): Result<Unit> {
@@ -327,6 +423,7 @@ class PlayerRepository(
             userProfileDao.clear()
             lifeStatDao.clear()
             palaceDao.clear()
+            palaceDao.clearMilestones()
             activityDao.clear()
             questSlotDao.clear()
             questReviewDao.clear()

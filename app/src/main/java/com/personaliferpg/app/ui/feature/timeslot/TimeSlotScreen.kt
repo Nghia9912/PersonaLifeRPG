@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +39,20 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun TimeSlotScreen(viewModel: TimeSlotViewModel, soundManager: SoundManager, onBack: () -> Unit) {
+fun TimeSlotScreen(
+    viewModel: TimeSlotViewModel,
+    soundManager: SoundManager,
+    onBack: () -> Unit,
+    mementoId: String? = null,
+    dailyMode: String? = null
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val shape = P5CutCornerShape(topRightCut = 12.dp, bottomLeftCut = 12.dp)
+
+    LaunchedEffect(mementoId, dailyMode) {
+        dailyMode?.let(viewModel::setDailyMode)
+        mementoId?.let(viewModel::prefillMemento)
+    }
 
     Column(
         modifier = Modifier
@@ -57,6 +69,17 @@ fun TimeSlotScreen(viewModel: TimeSlotViewModel, soundManager: SoundManager, onB
             fontFamily = P5DisplayFont,
             fontWeight = FontWeight.Black,
             fontSize = 20.sp
+        )
+        Text(
+            text = when (state.dailyMode) {
+                "LOW_ENERGY" -> "CHẾ ĐỘ ÍT NĂNG LƯỢNG · Mục tiêu nhỏ vẫn được tính."
+                "CHALLENGE" -> "CHẾ ĐỘ THỬ THÁCH · Giữ tiêu chí PASS rõ ràng."
+                else -> "CHẾ ĐỘ VỪA SỨC · Một mục tiêu trong một khung giờ."
+            },
+            color = P5Colors.Muted,
+            fontFamily = P5BodyFont,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 8.dp)
         )
 
         Column(
@@ -101,6 +124,50 @@ fun TimeSlotScreen(viewModel: TimeSlotViewModel, soundManager: SoundManager, onB
                     }
                 }
 
+                Text("MỨC ĐỘ NỖ LỰC HÔM NAY", color = P5Colors.Muted, fontFamily = P5BodyFont, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    listOf("NHẸ ♪", "VỪA ♪♪", "SÂU ♪♪♪").forEachIndexed { index, label ->
+                        P5ActionPlate(
+                            onClick = { viewModel.setDifficulty(index) },
+                            backgroundColor = if (state.difficultyIndex == index) P5Colors.Red else P5Colors.Surface,
+                            borderColor = if (state.difficultyIndex == index) P5Colors.Yellow else P5Colors.Border
+                        ) {
+                            Text(label, color = P5Colors.White, fontFamily = P5DisplayFont, fontSize = 10.sp)
+                        }
+                    }
+                }
+
+                state.activePalace?.let { activePalace ->
+                    Text(
+                        text = "GẮN VỚI PALACE: ${activePalace.title}",
+                        color = P5Colors.Yellow,
+                        fontFamily = P5DisplayFont,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 11.sp
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.horizontalScroll(rememberScrollState())
+                    ) {
+                        state.milestones.forEach { milestone ->
+                            P5ActionPlate(
+                                onClick = { viewModel.selectMilestone(milestone.id) },
+                                backgroundColor = if (state.selectedMilestoneId == milestone.id) P5Colors.Red else P5Colors.Surface,
+                                borderColor = if (state.selectedMilestoneId == milestone.id) P5Colors.Yellow else P5Colors.Border
+                            ) {
+                                Text(milestone.title, color = P5Colors.White, fontFamily = P5DisplayFont, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    P5ActionPlate(
+                        onClick = { viewModel.selectMilestone(null) },
+                        backgroundColor = if (state.selectedMilestoneId == null) P5Colors.Red else P5Colors.Surface,
+                        borderColor = if (state.selectedMilestoneId == null) P5Colors.Yellow else P5Colors.Border
+                    ) {
+                        Text("KHÔNG GẮN PALACE", color = P5Colors.White, fontFamily = P5DisplayFont, fontSize = 10.sp)
+                    }
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = state.startHour.toString(),
@@ -133,22 +200,10 @@ fun TimeSlotScreen(viewModel: TimeSlotViewModel, soundManager: SoundManager, onB
             OutlinedTextField(
                 value = state.evidenceText,
                 onValueChange = viewModel::setEvidence,
-                label = { Text("Bằng chứng hoặc kết quả") },
+                label = { Text("Ghi chú sau phiên (tùy chọn)") },
                 modifier = Modifier.fillMaxWidth(),
                 colors = textFieldColors()
             )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                listOf("Cơ bản", "Chuẩn", "Sâu").forEachIndexed { index, label ->
-                    P5ActionPlate(
-                        onClick = { viewModel.setQuality(index) },
-                        backgroundColor = if (state.qualityIndex == index) P5Colors.Red else P5Colors.Surface,
-                        borderColor = if (state.qualityIndex == index) P5Colors.Yellow else P5Colors.Border
-                    ) {
-                        Text(label, color = P5Colors.White, fontFamily = P5DisplayFont, fontSize = 11.sp)
-                    }
-                }
-            }
 
             state.message?.let {
                 Text(

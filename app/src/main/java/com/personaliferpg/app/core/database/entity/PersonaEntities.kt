@@ -1,6 +1,7 @@
 package com.personaliferpg.app.core.database.entity
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "user_profile")
@@ -30,6 +31,18 @@ data class PalaceEntity(
     val deadlineEpochMs: Long,
     val infiltrationProgress: Float,
     val isActive: Boolean,
+    val createdAtEpochMs: Long,
+    @ColumnInfo(defaultValue = "''") val treasure: String = ""
+)
+
+@Entity(tableName = "palace_milestones")
+data class PalaceMilestoneEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val palaceId: Long,
+    val title: String,
+    val orderIndex: Int,
+    val isComplete: Boolean = false,
+    val completedAtEpochMs: Long? = null,
     val createdAtEpochMs: Long
 )
 
@@ -56,6 +69,7 @@ data class QuestSlotEntity(
     val status: String,
     val evidenceText: String = "",
     val milestoneId: Long? = null,
+    val palaceId: Long? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long
 )

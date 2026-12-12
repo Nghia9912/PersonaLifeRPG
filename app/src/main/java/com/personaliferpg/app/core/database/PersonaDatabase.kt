@@ -16,6 +16,7 @@ import com.personaliferpg.app.core.database.dao.UserProfileDao
 import com.personaliferpg.app.core.database.entity.ActivityArchetypeEntity
 import com.personaliferpg.app.core.database.entity.LifeStatEntity
 import com.personaliferpg.app.core.database.entity.PalaceEntity
+import com.personaliferpg.app.core.database.entity.PalaceMilestoneEntity
 import com.personaliferpg.app.core.database.entity.QuestReviewEntity
 import com.personaliferpg.app.core.database.entity.QuestSlotEntity
 import com.personaliferpg.app.core.database.entity.StatAuditLogEntity
@@ -26,12 +27,13 @@ import com.personaliferpg.app.core.database.entity.UserProfileEntity
         UserProfileEntity::class,
         LifeStatEntity::class,
         PalaceEntity::class,
+        PalaceMilestoneEntity::class,
         ActivityArchetypeEntity::class,
         QuestSlotEntity::class,
         QuestReviewEntity::class,
         StatAuditLogEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class PersonaDatabase : RoomDatabase() {
@@ -54,7 +56,7 @@ abstract class PersonaDatabase : RoomDatabase() {
                     PersonaDatabase::class.java,
                     "persona_life_rpg.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }
@@ -107,6 +109,33 @@ abstract class PersonaDatabase : RoomDatabase() {
                         formulaSnapshot TEXT NOT NULL,
                         createdAtEpochMs INTEGER NOT NULL
                     )
+                    """.trimIndent()
+                )
+            }
+
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE palaces ADD COLUMN treasure TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE quest_slots ADD COLUMN palaceId INTEGER")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS palace_milestones (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        palaceId INTEGER NOT NULL,
+                        title TEXT NOT NULL,
+                        orderIndex INTEGER NOT NULL,
+                        isComplete INTEGER NOT NULL,
+                        completedAtEpochMs INTEGER,
+                        createdAtEpochMs INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO palace_milestones (palaceId, title, orderIndex, isComplete, completedAtEpochMs, createdAtEpochMs)
+                    SELECT id, 'Safe Room 1', 0, 0, NULL, createdAtEpochMs FROM palaces
                     """.trimIndent()
                 )
             }

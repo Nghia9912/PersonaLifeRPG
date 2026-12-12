@@ -7,6 +7,10 @@ import com.personaliferpg.app.core.assets.MorganaMood
 import com.personaliferpg.app.core.audio.P5Sfx
 import com.personaliferpg.app.core.audio.SoundManager
 import com.personaliferpg.app.core.database.entity.ActivityArchetypeEntity
+import com.personaliferpg.app.core.database.entity.LifeStatEntity
+import com.personaliferpg.app.core.database.entity.PalaceEntity
+import com.personaliferpg.app.core.database.entity.QuestSlotEntity
+import com.personaliferpg.app.core.database.entity.UserProfileEntity
 import com.personaliferpg.app.data.repository.PlayerRepository
 import com.personaliferpg.app.domain.engine.StatFormula
 import com.personaliferpg.app.domain.model.CalendarDisplayState
@@ -21,8 +25,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
+
+enum class DailyMode(val label: String) {
+    NORMAL("Vừa sức"),
+    LOW_ENERGY("Ít năng lượng"),
+    CHALLENGE("Thử thách")
+}
 
 data class HomeUiState(
     val displayName: String = "Joker",
@@ -30,6 +42,8 @@ data class HomeUiState(
     val calendar: CalendarDisplayState = CalendarDisplayState.fromDateTime(),
     val starState: SocialStatsVisualState = SocialStatsVisualState(),
     val starterActivities: List<ActivityArchetypeEntity> = emptyList(),
+    val todaySlots: List<QuestSlotEntity> = emptyList(),
+    val dailyMode: DailyMode = DailyMode.NORMAL,
     val activePalaceTitle: String? = null,
     val selectedStat: SocialStatType? = null,
     val morganaMood: MorganaMood = MorganaMood.SMILING,
@@ -47,7 +61,16 @@ private data class HomeInteractionState(
     val overridePeriod: DayPeriod? = null,
     val showMultiplierMode: Boolean = false,
     val showStatsHeader: Boolean = true,
-    val showThemeIcons: Boolean = true
+    val showThemeIcons: Boolean = true,
+    val dailyMode: DailyMode = DailyMode.NORMAL
+)
+
+private data class HomeObservedData(
+    val profile: UserProfileEntity?,
+    val stats: List<LifeStatEntity>,
+    val activePalace: PalaceEntity?,
+    val starters: List<ActivityArchetypeEntity>,
+    val questSlots: List<QuestSlotEntity>
 )
 
 class HomeViewModel(
@@ -57,13 +80,22 @@ class HomeViewModel(
 
     private val interaction = MutableStateFlow(HomeInteractionState())
 
-    val uiState: StateFlow<HomeUiState> = combine(
+    private val observedData = combine(
         playerRepository.observeProfile(),
         playerRepository.observeStats(),
         playerRepository.observeActivePalace(),
         playerRepository.observeSelectedStarters(),
-        interaction
-    ) { profile, stats, activePalace, starters, localUi ->
+        playerRepository.observeQuestSlots()
+    ) { profile, stats, activePalace, starters, questSlots ->
+        HomeObservedData(profile, stats, activePalace, starters, questSlots)
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(observedData, interaction) { data, localUi ->
+        val profile = data.profile
+        val stats = data.stats
+        val activePalace = data.activePalace
+        val starters = data.starters
+        val questSlots = data.questSlots
         val xpByStat = stats.associate { it.statKey to it.activeXp }
         val visualState = SocialStatsVisualState(
             knowledge = StatFormula.xpToVisualRank(xpByStat[SocialStatType.KNOWLEDGE.name] ?: 0.0),
@@ -88,12 +120,34 @@ class HomeViewModel(
         } else {
             baseCal
         }
+        val today = LocalDate.now()
+        val todayStart = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val tomorrowStart = today.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val todaySlots = questSlots
+            .filter { it.startEpochMs >= todayStart && it.startEpochMs < tomorrowStart }
+            .sortedBy { it.startEpochMs }
 
         val codename = profile?.displayName ?: "Joker"
-        val defaultLine = if (activePalace != null) {
-            "Chào $codename! Hôm nay là ${calendar.weekdayVi} (${calendar.period.viLabel}). Cùng tiến bước vào Palace \"${activePalace.title}\" nhé!"
-        } else {
-            "Chào $codename! Chạm vào một cánh sao hoặc thử 3 hoạt động bên dưới để xem ngôi sao nở mượt thế nào."
+        val latestOutcome = todaySlots.lastOrNull {
+            it.status == "PASS" || it.status == "FAIL"
+        }
+        val defaultLine = when {
+            localUi.dailyMode == DailyMode.LOW_ENERGY ->
+                "Chào $codename. Hôm nay mình chọn một bước nhỏ và vừa sức thôi nhé. Nghỉ ngơi không làm mất đi tiến bộ của cậu."
+            latestOutcome?.status == "FAIL" ->
+                "Slot vừa rồi chưa đạt mục tiêu, nhưng đó là thông tin để điều chỉnh chứ không phải thất bại của cậu. Chọn bước tiếp theo nhỏ hơn nhé."
+            latestOutcome?.status == "PASS" ->
+                "Làm tốt lắm! Cậu vừa hoàn thành “${latestOutcome.objective}”. Nghỉ một chút rồi chọn bước tiếp theo nếu còn năng lượng."
+            activePalace != null && calendar.daysUntilDeadline != null && calendar.daysUntilDeadline <= 3 ->
+                "Calling Card của “${activePalace.title}” sắp đến hạn. Chọn Safe Room quan trọng nhất hôm nay; đừng cố nhồi quá nhiều việc."
+            activePalace != null ->
+                "Hôm nay là ${calendar.weekdayVi}. Palace “${activePalace.title}” đang chờ một bước tiến cụ thể. Chọn một Memento rồi khóa thời gian nhé."
+            localUi.dailyMode == DailyMode.CHALLENGE ->
+                "Sẵn sàng thử thách bản thân? Chọn một mục tiêu khó nhưng có thể hoàn thành và viết rõ tiêu chí PASS trước khi bắt đầu."
+            todaySlots.isEmpty() ->
+                "Chưa có kế hoạch hôm nay. Chọn một Memento nhỏ, đặt tiêu chí rõ ràng rồi bắt đầu khi cậu sẵn sàng."
+            else ->
+                "Kế hoạch hôm nay đã có. Làm từng việc một; không cần hoàn hảo mới được tính là tiến bộ."
         }
 
         HomeUiState(
@@ -102,6 +156,8 @@ class HomeViewModel(
             calendar = calendar,
             starState = visualState,
             starterActivities = starters,
+            todaySlots = todaySlots,
+            dailyMode = localUi.dailyMode,
             activePalaceTitle = activePalace?.title,
             selectedStat = localUi.selectedStat,
             morganaMood = localUi.customMood ?: MorganaMood.SMILING,
@@ -164,20 +220,9 @@ class HomeViewModel(
         }
     }
 
-    fun practiceStarterActivity(activity: ActivityArchetypeEntity) {
-        soundManager.play(P5Sfx.NOTE_UP)
-        val statType = SocialStatType.entries.firstOrNull { it.name == activity.primaryStatKey }
-            ?: SocialStatType.KNOWLEDGE
-        viewModelScope.launch {
-            playerRepository.logStarterPractice(activity)
-            interaction.update {
-                it.copy(
-                    selectedStat = statType,
-                    customMood = MorganaMood.GRINNING,
-                    customLine = "Làm tốt lắm! \"${activity.title}\" vừa giúp ${statType.displayName} tăng trưởng ${StatFormula.intensityNotesLabel(activity.intensityNotes)}"
-                )
-            }
-        }
+    fun setDailyMode(mode: DailyMode) {
+        soundManager.play(P5Sfx.CURSOR)
+        interaction.update { it.copy(dailyMode = mode, customMood = null, customLine = null) }
     }
 
     fun previewMaxStats() {
